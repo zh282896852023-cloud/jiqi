@@ -1,0 +1,412 @@
+{
+  "id": "evaluate-20261130-093548-8b5216",
+  "kind": "evaluate",
+  "title": "测试评估",
+  "status": "completed",
+  "stage": "已完成",
+  "created_at": "2026-11-30T09:35:48+08:00",
+  "started_at": "2026-11-30T09:35:48+08:00",
+  "finished_at": "2026-11-30T09:35:54+08:00",
+  "progress": 100,
+  "epoch": 0,
+  "epochs": 0,
+  "batch": 2,
+  "batches": 2,
+  "history": [],
+  "logs": [
+    {
+      "time": "2026-11-30T09:35:52+08:00",
+      "level": "info",
+      "message": "任务 evaluate-20261130-093548-8b5216 已启动，工作目录：D:\\jiqi\\jiqi\\runs\\evaluate-20261130-093548-8b5216"
+    },
+    {
+      "time": "2026-11-30T09:35:52+08:00",
+      "level": "info",
+      "message": "计算设备：CUDA · NVIDIA GeForce RTX 4060 Laptop GPU · PyTorch 2.14.1+cu132"
+    },
+    {
+      "time": "2026-11-30T09:35:52+08:00",
+      "level": "info",
+      "message": "加载权重：快速验证 · train-20261130-093410-5a3c42 · D:\\jiqi\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth"
+    },
+    {
+      "time": "2026-11-30T09:35:52+08:00",
+      "level": "info",
+      "message": "model_state_dict 加载成功；权重轮次=1，记录 val loss=2.549351215362549"
+    },
+    {
+      "time": "2026-11-30T09:35:53+08:00",
+      "level": "info",
+      "message": "快速验证：test 前 4/1000 个真实样本"
+    },
+    {
+      "time": "2026-11-30T09:35:53+08:00",
+      "level": "info",
+      "message": "评估完成：4 个样本，786,432 个像素；Pixel Accuracy=0.259393，mIoU=0.022069（12 个 union>0 类别）"
+    },
+    {
+      "time": "2026-11-30T09:35:53+08:00",
+      "level": "info",
+      "message": "已生成 4 组真实 RGB / Ground Truth / 预测三联图"
+    }
+  ],
+  "result": {
+    "model_id": "train-20261130-093410-5a3c42",
+    "model_name": "快速验证 · train-20261130-093410-5a3c42",
+    "mode": "quick",
+    "quick": true,
+    "scope_label": "快速验证：test 前 4/1000 个真实样本",
+    "sample_count": 4,
+    "total_test_count": 1000,
+    "total_pixels": 786432,
+    "pixel_accuracy": 0.25939305623372394,
+    "miou": 0.022069039830908268,
+    "evaluated_classes": 12,
+    "per_class": [
+      {
+        "id": 0,
+        "name": "未标注",
+        "english": "Unlabeled",
+        "iou": 0.2593455593711523,
+        "included": true,
+        "union": 785373
+      },
+      {
+        "id": 1,
+        "name": "建筑",
+        "english": "Building",
+        "iou": 0.0,
+        "included": true,
+        "union": 145259
+      },
+      {
+        "id": 2,
+        "name": "栅栏",
+        "english": "Fence",
+        "iou": 0.0,
+        "included": true,
+        "union": 13042
+      },
+      {
+        "id": 3,
+        "name": "其他",
+        "english": "Other",
+        "iou": 0.0,
+        "included": true,
+        "union": 3012
+      },
+      {
+        "id": 4,
+        "name": "行人",
+        "english": "Pedestrian",
+        "iou": null,
+        "included": false,
+        "union": 0
+      },
+      {
+        "id": 5,
+        "name": "杆",
+        "english": "Pole",
+        "iou": 0.0,
+        "included": true,
+        "union": 2841
+      },
+      {
+        "id": 6,
+        "name": "道路标线",
+        "english": "RoadLine",
+        "iou": 0.0,
+        "included": true,
+        "union": 6026
+      },
+      {
+        "id": 7,
+        "name": "道路",
+        "english": "Road",
+        "iou": 0.0,
+        "included": true,
+        "union": 153221
+      },
+      {
+        "id": 8,
+        "name": "人行道",
+        "english": "Sidewalk",
+        "iou": 0.0,
+        "included": true,
+        "union": 57120
+      },
+      {
+        "id": 9,
+        "name": "植被",
+        "english": "Vegetation",
+        "iou": 0.005482918599746942,
+        "included": true,
+        "union": 56904
+      },
+      {
+        "id": 10,
+        "name": "车辆",
+        "english": "Vehicle",
+        "iou": 0.0,
+        "included": true,
+        "union": 142888
+      },
+      {
+        "id": 11,
+        "name": "墙",
+        "english": "Wall",
+        "iou": 0.0,
+        "included": true,
+        "union": 2056
+      },
+      {
+        "id": 12,
+        "name": "交通标志",
+        "english": "TrafficSign",
+        "iou": 0.0,
+        "included": true,
+        "union": 1127
+      }
+    ],
+    "samples": [
+      {
+        "index": 0,
+        "name": "02_00_008.png",
+        "rgb": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_000_rgb.png",
+        "ground_truth": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_000_gt.png",
+        "prediction": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_000_pred.png"
+      },
+      {
+        "index": 1,
+        "name": "02_00_009.png",
+        "rgb": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_001_rgb.png",
+        "ground_truth": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_001_gt.png",
+        "prediction": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_001_pred.png"
+      },
+      {
+        "index": 2,
+        "name": "02_00_018.png",
+        "rgb": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_002_rgb.png",
+        "ground_truth": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_002_gt.png",
+        "prediction": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_002_pred.png"
+      },
+      {
+        "index": 3,
+        "name": "02_00_019.png",
+        "rgb": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_003_rgb.png",
+        "ground_truth": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_003_gt.png",
+        "prediction": "/api/artifacts/evaluate-20261130-093548-8b5216/sample_003_pred.png"
+      }
+    ],
+    "confusion_matrix": [
+      [
+        203683,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        247,
+        0,
+        0,
+        0
+      ],
+      [
+        145259,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        12866,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        176,
+        0,
+        0,
+        0
+      ],
+      [
+        3012,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2841,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        6026,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        153203,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        18,
+        0,
+        0,
+        0
+      ],
+      [
+        56776,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        344,
+        0,
+        0,
+        0
+      ],
+      [
+        55598,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        312,
+        0,
+        0,
+        0
+      ],
+      [
+        142679,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        209,
+        0,
+        0,
+        0
+      ],
+      [
+        2056,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        1127,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "device": "cuda",
+    "evaluated_at": "2026-11-30T09:35:53+08:00"
+  },
+  "error": null,
+  "traceback": null,
+  "config": {
+    "model_id": "train-20261130-093410-5a3c42",
+    "model_name": "快速验证 · train-20261130-093410-5a3c42",
+    "model_path": "D:\\jiqi\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth",
+    "device": "auto",
+    "mode": "quick",
+    "sample_limit": 4,
+    "batch_size": 2
+  }
+}

@@ -1,0 +1,7 @@
+/.venv/
+/data/
+/.screenshots/
+/__pycache__/
+*.pyc
+*.tmp
+*.log

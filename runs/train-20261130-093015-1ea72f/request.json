@@ -1,0 +1,13 @@
+{
+  "task_id": "train-20261130-093015-1ea72f",
+  "kind": "train",
+  "config": {
+    "epochs": 1,
+    "batch_size": 2,
+    "learning_rate": 0.001,
+    "device": "auto",
+    "quick": true,
+    "train_limit": 4,
+    "val_limit": 2
+  }
+}

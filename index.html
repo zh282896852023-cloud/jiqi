@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="本地 Lyft-Udacity 13 类 U-Net 道路场景语义分割训练与评估工作台">
+  <title>迹界 · 道路语义分割工作台</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3 5 21M16 3l3 18M12 3v4m0 4v4m0 4v2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><path d="M4 17h16M6 17V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10M8 21l2-4m6 4-2-4M8 9h8M9 13h.01M15 13h.01"/></symbol>
+    <symbol id="i-model" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-test" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M6.1 9A7 7 0 0 1 18 6l2 5M4 13l2 5a7 7 0 0 0 11.9-3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  </svg>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg><use href="#i-road"/></svg></div>
+      <div><strong>迹界</strong><span>SEGMENTATION STUDIO</span></div>
+    </div>
+    <div class="nav-caption">工作空间</div>
+    <nav class="navigation" aria-label="主导航">
+      <button class="nav-item active" data-view="overview"><svg><use href="#i-grid"/></svg><span>数据概览</span><kbd>01</kbd></button>
+      <button class="nav-item" data-view="training"><svg><use href="#i-train"/></svg><span>训练配置 / 过程</span><kbd>02</kbd></button>
+      <button class="nav-item" data-view="models"><svg><use href="#i-model"/></svg><span>模型管理</span><kbd>03</kbd></button>
+      <button class="nav-item" data-view="evaluation"><svg><use href="#i-test"/></svg><span>测试评估</span><kbd>04</kbd></button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="local-card">
+      <div class="local-title"><span class="pulse-dot"></span>本地计算</div>
+      <p>数据与权重不离开此设备</p>
+      <div class="local-address">127.0.0.1 · LOOPBACK</div>
+    </div>
+    <div class="sidebar-foot">LYFT-UDACITY · U-NET<br>13 类道路场景语义分割</div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <button class="icon-button menu-button" id="menu-button" aria-label="展开导航"><svg><use href="#i-menu"/></svg></button>
+      <div class="breadcrumb"><span>道路视觉实验室</span><b>/</b><strong id="breadcrumb-current">数据概览</strong></div>
+      <div class="topbar-status" id="global-status"><span class="status-dot idle"></span><span>无运行任务</span></div>
+    </header>
+
+    <main class="main-content">
+      <section class="view active" id="view-overview" aria-labelledby="overview-title">
+        <div class="page-heading reveal">
+          <div><div class="eyebrow">DATASET & RUNTIME</div><h1 id="overview-title">从真实道路数据开始</h1><p>直接读取原训练项目的数据划分与运行环境，所有统计均可在本机追溯。</p></div>
+          <button class="button secondary" id="overview-refresh"><svg><use href="#i-refresh"/></svg>刷新状态</button>
+        </div>
+        <div class="metric-grid reveal delay-1">
+          <article class="metric-card accent-blue"><div class="metric-label">训练样本 <span>TRAIN</span></div><div class="metric-value" id="train-count">—</div><div class="metric-note">用于参数更新</div></article>
+          <article class="metric-card accent-cyan"><div class="metric-label">验证样本 <span>VAL</span></div><div class="metric-value" id="val-count">—</div><div class="metric-note">选择最佳验证损失</div></article>
+          <article class="metric-card accent-violet"><div class="metric-label">测试样本 <span>TEST</span></div><div class="metric-value" id="test-count">—</div><div class="metric-note">最终独立评估</div></article>
+          <article class="metric-card device-metric"><div class="metric-label">计算设备 <span>DEVICE</span></div><div class="device-value" id="gpu-name">检测中</div><div class="metric-note" id="cuda-note">正在查询 CUDA</div></article>
+        </div>
+        <div class="overview-columns reveal delay-2">
+          <article class="card dataset-card">
+            <div class="card-heading"><div><span class="section-kicker">数据完整性</span><h2>Lyft-Udacity 道路场景</h2></div><span class="badge" id="integrity-badge">核验中</span></div>
+            <div class="dataset-total"><strong id="total-count">—</strong><span>个图像 / 标签配对</span></div>
+            <div class="split-track" aria-label="数据集划分比例"><span id="split-train"></span><span id="split-val"></span><span id="split-test"></span></div>
+            <div class="split-legend"><span><i class="legend-blue"></i>训练集</span><span><i class="legend-cyan"></i>验证集</span><span><i class="legend-violet"></i>测试集</span></div>
+            <dl class="fact-list">
+              <div><dt>输入尺寸</dt><dd>512 × 384 · RGB</dd></div>
+              <div><dt>标签规则</dt><dd>红色通道类别 ID · 0–12</dd></div>
+              <div><dt>划分文件</dt><dd class="path-text" id="csv-path">—</dd></div>
+            </dl>
+          </article>
+          <article class="card runtime-card">
+            <div class="card-heading"><div><span class="section-kicker">运行时</span><h2>原项目环境复用</h2></div><svg class="heading-icon"><use href="#i-cpu"/></svg></div>
+            <dl class="fact-list runtime-facts">
+              <div><dt>PyTorch</dt><dd id="torch-version">—</dd></div>
+              <div><dt>CUDA Runtime</dt><dd id="cuda-version">—</dd></div>
+              <div><dt>Python</dt><dd id="python-version">—</dd></div>
+              <div><dt>既有权重</dt><dd id="original-checkpoint">—</dd></div>
+            </dl>
+            <div class="readonly-note"><svg><use href="#i-check"/></svg><span>原项目只读；新任务权重独立保存到本工作区。</span></div>
+          </article>
+        </div>
+        <article class="card palette-card reveal delay-3">
+          <div class="card-heading"><div><span class="section-kicker">语义体系</span><h2>CARLA 13 类标签色板</h2></div><span class="muted">Ground Truth 与预测使用同一映射</span></div>
+          <div class="class-palette" id="class-palette"></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-training" aria-labelledby="training-title">
+        <div class="page-heading"><div><div class="eyebrow">TRAINING CONSOLE</div><h1 id="training-title">训练配置与实时过程</h1><p>原 U-Net 实现、CrossEntropyLoss 与 Adam；后台执行，不阻塞页面。</p></div><span class="single-task-note">同时仅运行一个计算任务</span></div>
+        <div class="training-layout">
+          <article class="card config-card">
+            <div class="card-heading"><div><span class="section-kicker">01 / 参数</span><h2>训练配置</h2></div></div>
+            <form id="train-form">
+              <div class="form-row three-cols">
+                <label>训练轮数<input type="number" name="epochs" value="10" min="1" max="100" required></label>
+                <label>批量大小<input type="number" name="batch_size" value="2" min="1" max="16" required></label>
+                <label>学习率<input type="number" name="learning_rate" value="0.001" min="0.000001" max="1" step="0.0001" required></label>
+              </div>
+              <label>计算设备<select name="device"><option value="auto">自动（GPU 优先）</option><option value="cuda">强制 CUDA</option><option value="cpu">CPU</option></select></label>
+              <label class="switch-row"><span><strong>小样本快速验证</strong><small>仅验证训练、保存和评估流程，不产出正式模型</small></span><input type="checkbox" name="quick" id="train-quick"><i></i></label>
+              <div class="quick-fields" id="train-limits" hidden>
+                <div class="form-row two-cols"><label>训练样本上限<input type="number" name="train_limit" value="4" min="1" max="64"></label><label>验证样本上限<input type="number" name="val_limit" value="2" min="1" max="64"></label></div>
+                <p class="field-hint">固定读取各 split 的前 N 个真实样本；每轮均使用该范围。</p>
+              </div>
+              <div class="config-summary"><span>优化器 Adam</span><span>类别 13</span><span>原子保存最佳权重</span></div>
+              <button type="submit" class="button primary full-width" id="train-submit"><svg><use href="#i-play"/></svg>启动后台训练</button>
+              <p class="form-error" id="train-form-error" role="alert"></p>
+            </form>
+          </article>
+
+          <article class="card process-card">
+            <div class="card-heading"><div><span class="section-kicker">02 / 过程</span><h2>任务监控</h2></div><span class="badge neutral" id="train-status">等待任务</span></div>
+            <div id="train-empty" class="empty-state compact"><svg><use href="#i-train"/></svg><h3>尚未选择训练任务</h3><p>提交配置后，这里会显示真实阶段、批次和损失。</p></div>
+            <div id="train-process" hidden>
+              <div class="task-id-row"><span id="train-task-id">—</span><span id="train-device">—</span></div>
+              <div class="stage-row"><strong id="train-stage">—</strong><span id="train-batch">—</span></div>
+              <div class="progress-track"><span id="train-progress"></span></div>
+              <div class="progress-meta"><span id="train-progress-text">0%</span><span id="train-scope">—</span></div>
+              <div class="chart-heading"><h3>逐轮损失</h3><div><span class="chart-key train-key">Train loss</span><span class="chart-key val-key">Val loss</span></div></div>
+              <svg class="loss-chart" id="loss-chart" viewBox="0 0 640 230" role="img" aria-label="训练与验证损失曲线"></svg>
+              <div class="epoch-strip" id="epoch-strip"></div>
+              <div class="result-banner" id="train-result" hidden></div>
+              <details class="error-details" id="train-error" hidden><summary>失败详情与堆栈</summary><pre></pre></details>
+            </div>
+          </article>
+        </div>
+        <article class="card log-card">
+          <div class="card-heading"><div><span class="section-kicker">03 / 日志</span><h2>运行输出</h2></div><span class="muted">保留最近 600 条</span></div>
+          <div class="terminal" id="train-logs"><div class="terminal-placeholder">等待真实任务输出……</div></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-models" aria-labelledby="models-title">
+        <div class="page-heading"><div><div class="eyebrow">MODEL REGISTRY</div><h1 id="models-title">模型与权重</h1><p>既有权重只读，新权重归属于独立任务目录；列表与元数据重启后保留。</p></div><button class="button secondary" id="models-refresh"><svg><use href="#i-refresh"/></svg>刷新列表</button></div>
+        <div class="model-note"><strong>权重使用边界</strong><span>“快速验证”产物仅证明训练与持久化流程可运行，不应作为正式演示精度模型。</span></div>
+        <article class="card table-card">
+          <div class="table-wrap"><table class="model-table"><thead><tr><th>模型 / 任务</th><th>来源与范围</th><th>最佳轮次</th><th>验证损失</th><th>设备</th><th>大小</th><th>操作</th></tr></thead><tbody id="models-body"><tr><td colspan="7" class="table-loading">正在读取模型登记……</td></tr></tbody></table></div>
+        </article>
+      </section>
+
+      <section class="view" id="view-evaluation" aria-labelledby="evaluation-title">
+        <div class="page-heading"><div><div class="eyebrow">TEST & EVALUATION</div><h1 id="evaluation-title">独立测试集评估</h1><p>使用全局混淆矩阵统计像素，mIoU 仅计算 union &gt; 0 的类别。</p></div></div>
+        <article class="card evaluation-controls">
+          <form id="evaluate-form" class="evaluation-form">
+            <label class="model-select-label">评估权重<select name="model_id" id="evaluate-model" required><option value="original">正在读取模型……</option></select></label>
+            <label>设备<select name="device"><option value="auto">自动（GPU 优先）</option><option value="cuda">强制 CUDA</option><option value="cpu">CPU</option></select></label>
+            <label>测试范围<select name="mode" id="evaluate-mode"><option value="quick">快速验证 · 少量真实样本</option><option value="full">完整测试集 · 1000 个样本</option></select></label>
+            <label id="evaluate-limit-label">样本数<input type="number" name="sample_limit" id="evaluate-limit" value="4" min="1" max="32"></label>
+            <button type="submit" class="button primary" id="evaluate-submit"><svg><use href="#i-play"/></svg>开始评估</button>
+          </form>
+          <p class="field-hint" id="evaluation-scope-hint">快速模式固定使用 test split 前 N 个真实样本，结果不代表完整测试集表现。</p>
+          <p class="form-error" id="evaluate-form-error" role="alert"></p>
+        </article>
+        <div id="evaluation-empty" class="empty-state card"><svg><use href="#i-test"/></svg><h3>选择权重，运行一次真实评估</h3><p>结果将包含 Pixel Accuracy、mIoU、每类 IoU 和可追溯的三联图。</p></div>
+        <div id="evaluation-running" class="card task-running" hidden><div class="card-heading"><div><span class="section-kicker">评估任务</span><h2 id="evaluation-stage">准备中</h2></div><span class="badge info" id="evaluation-status">运行中</span></div><div class="task-id-row"><span id="evaluation-task-id">—</span><span id="evaluation-batch">—</span></div><div class="progress-track"><span id="evaluation-progress"></span></div><div class="terminal mini" id="evaluation-logs"></div><details class="error-details" id="evaluation-error" hidden><summary>失败详情与堆栈</summary><pre></pre></details></div>
+        <div id="evaluation-results" hidden>
+          <div class="result-context" id="evaluation-context"></div>
+          <div class="metric-grid evaluation-metrics"><article class="metric-card"><div class="metric-label">Pixel Accuracy</div><div class="metric-value small" id="metric-accuracy">—</div><div class="metric-note">全局正确像素 / 全部像素</div></article><article class="metric-card"><div class="metric-label">Mean IoU</div><div class="metric-value small" id="metric-miou">—</div><div class="metric-note" id="metric-class-count">—</div></article><article class="metric-card"><div class="metric-label">已评估样本</div><div class="metric-value small" id="metric-samples">—</div><div class="metric-note">独立 test split</div></article><article class="metric-card"><div class="metric-label">累计像素</div><div class="metric-value small" id="metric-pixels">—</div><div class="metric-note">512 × 384 × 样本数</div></article></div>
+          <article class="card iou-card"><div class="card-heading"><div><span class="section-kicker">CLASS METRICS</span><h2>每类 Intersection over Union</h2></div><span class="muted">union = 0 显示“未出现”，不计入 mIoU</span></div><div class="iou-list" id="iou-list"></div></article>
+          <div class="section-heading"><div><span class="section-kicker">VISUAL INSPECTION</span><h2>真实样本三联图</h2></div><span class="muted">左：RGB　中：Ground Truth　右：模型预测</span></div>
+          <div class="triptychs" id="triptychs"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

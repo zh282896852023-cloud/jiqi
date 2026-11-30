@@ -1,0 +1,55 @@
+{
+  "id": "evaluate-20261130-093556-1fa7ff",
+  "kind": "evaluate",
+  "title": "测试评估",
+  "status": "failed",
+  "stage": "执行失败",
+  "created_at": "2026-11-30T09:35:56+08:00",
+  "started_at": "2026-11-30T09:35:56+08:00",
+  "finished_at": "2026-11-30T09:36:48+08:00",
+  "progress": 63.31,
+  "epoch": 0,
+  "epochs": 0,
+  "batch": 323,
+  "batches": 500,
+  "history": [],
+  "logs": [
+    {
+      "time": "2026-11-30T09:36:00+08:00",
+      "level": "info",
+      "message": "任务 evaluate-20261130-093556-1fa7ff 已启动，工作目录：D:\\jiqi\\jiqi\\runs\\evaluate-20261130-093556-1fa7ff"
+    },
+    {
+      "time": "2026-11-30T09:36:00+08:00",
+      "level": "info",
+      "message": "计算设备：CUDA · NVIDIA GeForce RTX 4060 Laptop GPU · PyTorch 2.14.1+cu132"
+    },
+    {
+      "time": "2026-11-30T09:36:00+08:00",
+      "level": "info",
+      "message": "加载权重：原项目 best_unet.pth · D:\\pycharm\\PyCharm 2026.3.0.1\\PyCharm project\\checkpoints\\best_unet.pth"
+    },
+    {
+      "time": "2026-11-30T09:36:00+08:00",
+      "level": "info",
+      "message": "model_state_dict 加载成功；权重轮次=9，记录 val loss=0.08002887750416994"
+    },
+    {
+      "time": "2026-11-30T09:36:00+08:00",
+      "level": "info",
+      "message": "完整测试集：test 1000/1000 个样本"
+    }
+  ],
+  "result": null,
+  "error": "任务监控失败：[WinError 5] 拒绝访问。: 'D:\\\\jiqi\\\\jiqi\\\\jobs\\\\evaluate-20261130-093556-1fa7ff.json.tmp' -> 'D:\\\\jiqi\\\\jiqi\\\\jobs\\\\evaluate-20261130-093556-1fa7ff.json'",
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\jiqi\\jiqi\\app.py\", line 303, in _monitor\n    atomic_write_json(JOBS_DIR / f\"{task_id}.json\", job)\n  File \"D:\\jiqi\\jiqi\\app.py\", line 46, in atomic_write_json\n    os.replace(temp, path)\nPermissionError: [WinError 5] 拒绝访问。: 'D:\\\\jiqi\\\\jiqi\\\\jobs\\\\evaluate-20261130-093556-1fa7ff.json.tmp' -> 'D:\\\\jiqi\\\\jiqi\\\\jobs\\\\evaluate-20261130-093556-1fa7ff.json'\n",
+  "config": {
+    "model_id": "original",
+    "model_name": "原项目 best_unet.pth",
+    "model_path": "D:\\pycharm\\PyCharm 2026.3.0.1\\PyCharm project\\checkpoints\\best_unet.pth",
+    "device": "auto",
+    "mode": "full",
+    "sample_limit": 1000,
+    "batch_size": 2
+  }
+}

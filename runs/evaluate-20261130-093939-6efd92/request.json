@@ -1,0 +1,13 @@
+{
+  "task_id": "evaluate-20261130-093939-6efd92",
+  "kind": "evaluate",
+  "config": {
+    "model_id": "train-20261130-093410-5a3c42",
+    "model_name": "快速验证 · train-20261130-093410-5a3c42",
+    "model_path": "D:\\jiqi\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth",
+    "device": "auto",
+    "mode": "quick",
+    "sample_limit": 1,
+    "batch_size": 2
+  }
+}

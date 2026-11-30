@@ -1,0 +1,362 @@
+{
+  "model_id": "original",
+  "model_name": "原项目 best_unet.pth",
+  "mode": "full",
+  "quick": false,
+  "scope_label": "完整测试集：test 1000/1000 个样本",
+  "sample_count": 1000,
+  "total_test_count": 1000,
+  "total_pixels": 196608000,
+  "pixel_accuracy": 0.9723758036295573,
+  "miou": 0.7337035386737919,
+  "evaluated_classes": 13,
+  "per_class": [
+    {
+      "id": 0,
+      "name": "未标注",
+      "english": "Unlabeled",
+      "iou": 0.9728404455162581,
+      "included": true,
+      "union": 62050171
+    },
+    {
+      "id": 1,
+      "name": "建筑",
+      "english": "Building",
+      "iou": 0.9191795879219451,
+      "included": true,
+      "union": 17563954
+    },
+    {
+      "id": 2,
+      "name": "栅栏",
+      "english": "Fence",
+      "iou": 0.6131728627039271,
+      "included": true,
+      "union": 2442233
+    },
+    {
+      "id": 3,
+      "name": "其他",
+      "english": "Other",
+      "iou": 0.6001505000400869,
+      "included": true,
+      "union": 2295016
+    },
+    {
+      "id": 4,
+      "name": "行人",
+      "english": "Pedestrian",
+      "iou": 0.004078085305522129,
+      "included": true,
+      "union": 14958
+    },
+    {
+      "id": 5,
+      "name": "杆",
+      "english": "Pole",
+      "iou": 0.5200870105424488,
+      "included": true,
+      "union": 1075272
+    },
+    {
+      "id": 6,
+      "name": "道路标线",
+      "english": "RoadLine",
+      "iou": 0.8871256705311772,
+      "included": true,
+      "union": 1528266
+    },
+    {
+      "id": 7,
+      "name": "道路",
+      "english": "Road",
+      "iou": 0.9855464608966503,
+      "included": true,
+      "union": 38458470
+    },
+    {
+      "id": 8,
+      "name": "人行道",
+      "english": "Sidewalk",
+      "iou": 0.9399331977115645,
+      "included": true,
+      "union": 16088371
+    },
+    {
+      "id": 9,
+      "name": "植被",
+      "english": "Vegetation",
+      "iou": 0.897036862497813,
+      "included": true,
+      "union": 25646363
+    },
+    {
+      "id": 10,
+      "name": "车辆",
+      "english": "Vehicle",
+      "iou": 0.98339519598729,
+      "included": true,
+      "union": 33176182
+    },
+    {
+      "id": 11,
+      "name": "墙",
+      "english": "Wall",
+      "iou": 0.748804232428124,
+      "included": true,
+      "union": 1519317
+    },
+    {
+      "id": 12,
+      "name": "交通标志",
+      "english": "TrafficSign",
+      "iou": 0.4667958906764877,
+      "included": true,
+      "union": 180565
+    }
+  ],
+  "samples": [
+    {
+      "index": 0,
+      "name": "02_00_008.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_000_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_000_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_000_pred.png"
+    },
+    {
+      "index": 1,
+      "name": "02_00_009.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_001_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_001_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_001_pred.png"
+    },
+    {
+      "index": 2,
+      "name": "02_00_018.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_002_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_002_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_002_pred.png"
+    },
+    {
+      "index": 3,
+      "name": "02_00_019.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_003_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_003_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_003_pred.png"
+    },
+    {
+      "index": 4,
+      "name": "02_00_028.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_004_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_004_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_004_pred.png"
+    },
+    {
+      "index": 5,
+      "name": "02_00_029.png",
+      "rgb": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_005_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_005_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-094602-50e6cf/sample_005_pred.png"
+    }
+  ],
+  "confusion_matrix": [
+    [
+      60364916,
+      46957,
+      106471,
+      22724,
+      0,
+      6813,
+      233,
+      11735,
+      37334,
+      586800,
+      24706,
+      23539,
+      4080
+    ],
+    [
+      32990,
+      16144428,
+      3836,
+      74053,
+      0,
+      12920,
+      0,
+      327,
+      26559,
+      273585,
+      58243,
+      47031,
+      1810
+    ],
+    [
+      97358,
+      11441,
+      1497511,
+      16953,
+      0,
+      8991,
+      3,
+      1730,
+      55622,
+      295660,
+      24253,
+      15626,
+      514
+    ],
+    [
+      16312,
+      242150,
+      29025,
+      1377355,
+      0,
+      18680,
+      1249,
+      1863,
+      168899,
+      58395,
+      43233,
+      42337,
+      3348
+    ],
+    [
+      268,
+      1335,
+      997,
+      824,
+      61,
+      144,
+      30,
+      3425,
+      493,
+      1360,
+      5704,
+      185,
+      132
+    ],
+    [
+      26423,
+      134260,
+      59269,
+      13360,
+      0,
+      559235,
+      0,
+      1572,
+      60242,
+      109550,
+      8266,
+      4243,
+      5342
+    ],
+    [
+      36,
+      47,
+      53,
+      212,
+      0,
+      4,
+      1355764,
+      100079,
+      346,
+      36,
+      3654,
+      31,
+      0
+    ],
+    [
+      603,
+      1402,
+      1962,
+      1896,
+      0,
+      358,
+      65684,
+      37902609,
+      128585,
+      3117,
+      101626,
+      623,
+      0
+    ],
+    [
+      21314,
+      43667,
+      35594,
+      73265,
+      0,
+      8891,
+      25,
+      67903,
+      15121994,
+      33472,
+      47920,
+      25747,
+      1
+    ],
+    [
+      584581,
+      248388,
+      150556,
+      42532,
+      0,
+      26973,
+      35,
+      18636,
+      91133,
+      23005733,
+      36077,
+      12064,
+      7652
+    ],
+    [
+      11757,
+      45625,
+      15100,
+      13615,
+      0,
+      960,
+      745,
+      42133,
+      19146,
+      17861,
+      32625298,
+      4392,
+      374
+    ],
+    [
+      13395,
+      94681,
+      8957,
+      29615,
+      0,
+      1380,
+      0,
+      600,
+      20219,
+      13114,
+      23852,
+      1137671,
+      6
+    ],
+    [
+      8826,
+      18219,
+      4751,
+      3121,
+      0,
+      7396,
+      0,
+      2,
+      0,
+      29053,
+      1642,
+      9,
+      84287
+    ]
+  ],
+  "device": "cuda",
+  "evaluated_at": "2026-11-30T09:47:10+08:00"
+}

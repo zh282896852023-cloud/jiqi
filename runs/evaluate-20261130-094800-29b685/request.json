@@ -1,0 +1,13 @@
+{
+  "task_id": "evaluate-20261130-094800-29b685",
+  "kind": "evaluate",
+  "config": {
+    "model_id": "original",
+    "model_name": "原项目 best_unet.pth",
+    "model_path": "D:\\pycharm\\PyCharm 2026.3.0.1\\PyCharm project\\checkpoints\\best_unet.pth",
+    "device": "auto",
+    "mode": "full",
+    "sample_limit": 1000,
+    "batch_size": 2
+  }
+}

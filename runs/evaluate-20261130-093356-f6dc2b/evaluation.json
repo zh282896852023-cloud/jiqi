@@ -1,0 +1,348 @@
+{
+  "model_id": "original",
+  "model_name": "原项目 best_unet.pth",
+  "mode": "quick",
+  "quick": true,
+  "scope_label": "快速验证：test 前 4/1000 个真实样本",
+  "sample_count": 4,
+  "total_test_count": 1000,
+  "total_pixels": 786432,
+  "pixel_accuracy": 0.9806861877441406,
+  "miou": 0.7927444053962786,
+  "evaluated_classes": 12,
+  "per_class": [
+    {
+      "id": 0,
+      "name": "未标注",
+      "english": "Unlabeled",
+      "iou": 0.991304347826087,
+      "included": true,
+      "union": 204470
+    },
+    {
+      "id": 1,
+      "name": "建筑",
+      "english": "Building",
+      "iou": 0.9633287547321518,
+      "included": true,
+      "union": 149245
+    },
+    {
+      "id": 2,
+      "name": "栅栏",
+      "english": "Fence",
+      "iou": 0.6516047577912154,
+      "included": true,
+      "union": 15049
+    },
+    {
+      "id": 3,
+      "name": "其他",
+      "english": "Other",
+      "iou": 0.4094003241491086,
+      "included": true,
+      "union": 3085
+    },
+    {
+      "id": 4,
+      "name": "行人",
+      "english": "Pedestrian",
+      "iou": null,
+      "included": false,
+      "union": 0
+    },
+    {
+      "id": 5,
+      "name": "杆",
+      "english": "Pole",
+      "iou": 0.2302231237322515,
+      "included": true,
+      "union": 2958
+    },
+    {
+      "id": 6,
+      "name": "道路标线",
+      "english": "RoadLine",
+      "iou": 0.9224843524313914,
+      "included": true,
+      "union": 6231
+    },
+    {
+      "id": 7,
+      "name": "道路",
+      "english": "Road",
+      "iou": 0.9874811795856913,
+      "included": true,
+      "union": 154088
+    },
+    {
+      "id": 8,
+      "name": "人行道",
+      "english": "Sidewalk",
+      "iou": 0.9673728450124367,
+      "included": true,
+      "union": 58295
+    },
+    {
+      "id": 9,
+      "name": "植被",
+      "english": "Vegetation",
+      "iou": 0.9008227374719522,
+      "included": true,
+      "union": 60165
+    },
+    {
+      "id": 10,
+      "name": "车辆",
+      "english": "Vehicle",
+      "iou": 0.9814539495066142,
+      "included": true,
+      "union": 144613
+    },
+    {
+      "id": 11,
+      "name": "墙",
+      "english": "Wall",
+      "iou": 0.7737881508078994,
+      "included": true,
+      "union": 2228
+    },
+    {
+      "id": 12,
+      "name": "交通标志",
+      "english": "TrafficSign",
+      "iou": 0.7336683417085427,
+      "included": true,
+      "union": 1194
+    }
+  ],
+  "samples": [
+    {
+      "index": 0,
+      "name": "02_00_008.png",
+      "rgb": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_000_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_000_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_000_pred.png"
+    },
+    {
+      "index": 1,
+      "name": "02_00_009.png",
+      "rgb": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_001_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_001_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_001_pred.png"
+    },
+    {
+      "index": 2,
+      "name": "02_00_018.png",
+      "rgb": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_002_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_002_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_002_pred.png"
+    },
+    {
+      "index": 3,
+      "name": "02_00_019.png",
+      "rgb": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_003_rgb.png",
+      "ground_truth": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_003_gt.png",
+      "prediction": "/api/artifacts/evaluate-20261130-093356-f6dc2b/sample_003_pred.png"
+    }
+  ],
+  "confusion_matrix": [
+    [
+      202692,
+      77,
+      129,
+      1,
+      0,
+      27,
+      0,
+      1,
+      6,
+      960,
+      3,
+      0,
+      34
+    ],
+    [
+      73,
+      143772,
+      0,
+      31,
+      0,
+      4,
+      0,
+      0,
+      385,
+      77,
+      874,
+      43,
+      0
+    ],
+    [
+      111,
+      11,
+      9806,
+      0,
+      0,
+      7,
+      0,
+      0,
+      115,
+      2967,
+      25,
+      0,
+      0
+    ],
+    [
+      0,
+      1529,
+      25,
+      1263,
+      0,
+      1,
+      0,
+      0,
+      39,
+      19,
+      59,
+      77,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      30,
+      1311,
+      465,
+      0,
+      0,
+      681,
+      0,
+      23,
+      117,
+      59,
+      72,
+      50,
+      33
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5748,
+      234,
+      0,
+      0,
+      44,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      198,
+      152159,
+      422,
+      0,
+      441,
+      0,
+      0
+    ],
+    [
+      0,
+      103,
+      150,
+      7,
+      0,
+      27,
+      0,
+      217,
+      56393,
+      81,
+      140,
+      2,
+      0
+    ],
+    [
+      301,
+      112,
+      1165,
+      5,
+      0,
+      1,
+      0,
+      0,
+      62,
+      54198,
+      66,
+      0,
+      0
+    ],
+    [
+      1,
+      540,
+      1,
+      1,
+      0,
+      0,
+      7,
+      392,
+      14,
+      1,
+      141931,
+      0,
+      0
+    ],
+    [
+      13,
+      276,
+      1,
+      24,
+      0,
+      3,
+      0,
+      0,
+      15,
+      0,
+      0,
+      1724,
+      0
+    ],
+    [
+      11,
+      26,
+      71,
+      4,
+      0,
+      47,
+      0,
+      0,
+      0,
+      91,
+      1,
+      0,
+      876
+    ]
+  ],
+  "device": "cuda",
+  "evaluated_at": "2026-11-30T09:34:01+08:00"
+}
