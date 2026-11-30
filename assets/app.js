@@ -3,7 +3,11 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const numberFormat = new Intl.NumberFormat("zh-CN");
-const viewNames = { overview: "数据概览", training: "训练配置 / 过程", models: "模型管理", evaluation: "测试评估" };
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const viewNames = {
+  overview: "数据概览", architecture: "模型配置", training: "训练配置 / 过程",
+  models: "模型管理", evaluation: "测试评估", predict: "图片预测",
+};
 const classInfo = [
   ["未标注", "#000000"], ["建筑", "#464646"], ["栅栏", "#be9999"], ["其他", "#faaaa0"],
   ["行人", "#dc143c"], ["杆", "#999999"], ["道路标线", "#9dea32"], ["道路", "#804080"],
@@ -11,15 +15,26 @@ const classInfo = [
 ];
 const state = {
   overview: null,
+  architectures: [],
   models: [],
   tasks: [],
-  trainId: null,
+  trainId: localStorage.getItem("jiqi.trainId") || null,
   evaluationId: null,
+  resumeSourceId: localStorage.getItem("jiqi.resumeSource") || null,
+  predictTaskId: localStorage.getItem("jiqi.predictTaskId") || null,
+  checkpointSeen: new Set(),
+  checkpointJobs: new Set(),
   statuses: {},
   statusesReady: false,
   polling: false,
   pollErrors: 0,
+  architecture: localStorage.getItem("jiqi.architecture") || null,
+  predictFile: null,
+  predictResult: null,
+  viewerMode: "overlay",
 };
+
+const ARCH_LABELS = { unet: "U-Net", deeplabv3plus: "DeepLabV3+", fcn: "FCN" };
 
 async function api(path, options = {}) {
   const response = await fetch(path, { headers: { "Content-Type": "application/json", ...(options.headers || {}) }, ...options });
@@ -37,8 +52,8 @@ function formatNumber(value, digits = 6) {
   return typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "—";
 }
 
-function formatPercent(value) {
-  return typeof value === "number" && Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : "—";
+function formatPercent(value, digits = 2) {
+  return typeof value === "number" && Number.isFinite(value) ? `${(value * 100).toFixed(digits)}%` : "—";
 }
 
 function formatDate(value) {
@@ -52,6 +67,12 @@ function logTime(value) {
   return Number.isNaN(date.getTime()) ? "--:--:--" : date.toLocaleTimeString("zh-CN", { hour12: false });
 }
 
+function paramText(value) {
+  if (!Number.isFinite(value)) return "—";
+  if (value >= 1e6) return `${(value / 1e6).toFixed(2)} M`;
+  return numberFormat.format(value);
+}
+
 function toast(message, type = "info") {
   const item = document.createElement("div");
   item.className = `toast ${type}`;
@@ -60,10 +81,29 @@ function toast(message, type = "info") {
   setTimeout(() => item.remove(), 5000);
 }
 
+function animateNumber(element, value, formatter = numberFormat.format) {
+  if (!element) return;
+  const target = Number(value);
+  if (!Number.isFinite(target)) { element.textContent = "—"; return; }
+  if (reducedMotion.matches) { element.textContent = formatter(target); return; }
+  const start = Number(element.dataset.value || 0);
+  const duration = 520;
+  const began = performance.now();
+  element.dataset.value = String(target);
+  const tick = now => {
+    const progress = Math.min(1, (now - began) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = formatter(start + (target - start) * eased);
+    if (progress < 1) requestAnimationFrame(tick);
+    else element.textContent = formatter(target);
+  };
+  requestAnimationFrame(tick);
+}
+
 function statusBadge(status) {
   const map = {
     running: ["info", "运行中"], completed: ["success", "已完成"], failed: ["danger", "失败"],
-    interrupted: ["warning", "已中断"], queued: ["neutral", "排队中"],
+    paused: ["warning", "已暂停"], interrupted: ["warning", "已中断"], queued: ["neutral", "排队中"],
   };
   const [kind, text] = map[status] || ["neutral", status || "等待任务"];
   return `<span class="badge ${kind}">${escapeHtml(text)}</span>`;
@@ -71,25 +111,44 @@ function statusBadge(status) {
 
 function switchView(name) {
   if (!viewNames[name]) return;
-  $$(".view").forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
+  $$(".view").forEach(view => {
+    const active = view.id === `view-${name}`;
+    view.classList.toggle("active", active);
+    if (active) {
+      view.classList.remove("view-enter");
+      void view.offsetWidth;
+      view.classList.add("view-enter");
+    }
+  });
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
   $("#breadcrumb-current").textContent = viewNames[name];
   $("#sidebar").classList.remove("open");
   history.replaceState(null, "", `#${name}`);
   if (name === "models") loadModels();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (name === "predict") loadPredictions();
+  window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
 }
 
 function renderPalette() {
   $("#class-palette").innerHTML = classInfo.map(([name, color], index) =>
     `<div class="class-chip"><i style="background:${color}"></i><b>${String(index).padStart(2, "0")}</b><span>${name}</span></div>`
   ).join("");
+  const legend = classInfo.map(([name, color], index) =>
+    `<span class="legend-item"><i style="background:${color}"></i>${String(index).padStart(2, "0")} ${name}</span>`
+  ).join("");
+  const target = $("#predict-legend");
+  if (target) target.innerHTML = legend;
 }
 
+/* ---------------- 概览 ---------------- */
 async function loadOverview(showMessage = false) {
   try {
     const data = await api("/api/overview");
     state.overview = data;
+    if (!state.architectures.length && data.architectures) {
+      state.architectures = data.architectures;
+      renderArchitectures();
+    }
     renderOverview(data);
     if (showMessage) toast("已重新读取数据与环境状态");
   } catch (error) {
@@ -98,30 +157,190 @@ async function loadOverview(showMessage = false) {
 }
 
 function renderOverview(data) {
-  const { counts, total, missing_pairs: missing } = data.dataset;
-  $("#train-count").textContent = numberFormat.format(counts.train);
-  $("#val-count").textContent = numberFormat.format(counts.val);
-  $("#test-count").textContent = numberFormat.format(counts.test);
-  $("#total-count").textContent = numberFormat.format(total);
-  ["train", "val", "test"].forEach(split => { $(`#split-${split}`).style.width = `${counts[split] / total * 100}%`; });
+  const { counts, total, missing_pairs: missing, sha256 } = data.dataset;
+  animateNumber($("#train-count"), counts.train);
+  animateNumber($("#val-count"), counts.val);
+  animateNumber($("#test-count"), counts.test);
+  animateNumber($("#total-count"), total);
+  ["train", "val", "test"].forEach(split => { $(`#split-${split}`).style.width = `${(counts[split] / total) * 100}%`; });
   const integrity = $("#integrity-badge");
   integrity.textContent = missing === 0 ? "文件完整" : `${missing} 对文件缺失`;
   integrity.className = `badge ${missing === 0 ? "success" : "danger"}`;
-  $("#csv-path").textContent = data.paths.csv;
-  $("#csv-path").title = data.paths.csv;
+  $("#split-sha").textContent = sha256 ? `${sha256.slice(0, 24)}…` : "—";
+  $("#split-sha").title = sha256 || "";
   const runtime = data.runtime;
   $("#gpu-name").textContent = runtime.cuda_available ? runtime.gpu_name : "CPU 可用";
   $("#gpu-name").title = runtime.gpu_name || "未检测到 CUDA GPU";
   $("#cuda-note").textContent = runtime.runtime_error || (runtime.cuda_available ? "CUDA 可用 · GPU 优先" : "CUDA 不可用 · 使用 CPU");
   $("#torch-version").textContent = runtime.torch_version || "读取失败";
+  $("#torchvision-version").textContent = runtime.torchvision_version || "—";
   $("#cuda-version").textContent = runtime.cuda_version || "—";
-  $("#python-version").textContent = runtime.python_version || "—";
   const checkpoint = runtime.checkpoint;
   $("#original-checkpoint").textContent = checkpoint
-    ? `第 ${checkpoint.epoch ?? "?"} 轮 · val loss ${formatNumber(checkpoint.val_loss, 6)}`
+    ? `第 ${checkpoint.epoch ?? "?"} 轮 · ${formatNumber(checkpoint.val_loss, 6)}`
     : (data.original_model_available ? "文件可用" : "不可用");
+  renderSplit(data.split || {});
+  const totalCount = data.split?.total || total;
+  $("#split-total").textContent = numberFormat.format(totalCount);
+  updateExpectedCounts();
 }
 
+function renderSplit(split) {
+  const counts = split.counts || { train: 0, val: 0, test: 0 };
+  $("#split-now-train").textContent = numberFormat.format(counts.train || 0);
+  $("#split-now-val").textContent = numberFormat.format(counts.val || 0);
+  $("#split-now-test").textContent = numberFormat.format(counts.test || 0);
+  $("#split-updated").textContent = formatDate(split.updated_at);
+  const meta = split.meta;
+  $("#split-source").textContent = meta ? "自定义划分" : "原始划分";
+  $("#split-config").textContent = meta
+    ? `${meta.ratios.train}/${meta.ratios.val}/${meta.ratios.test} · seed ${meta.seed}`
+    : "原始 dataA–E 分组";
+  $("#split-backup").textContent = meta?.backup || "执行划分后生成";
+  $("#split-backup").title = meta?.backup || "";
+  if (meta) {
+    ["train", "val", "test"].forEach(key => {
+      $(`#ratio-${key}`).value = meta.ratios[key];
+      $(`#ratio-${key}-range`).value = meta.ratios[key];
+    });
+    $("#split-seed").value = meta.seed;
+  }
+  updateRatioSum();
+}
+
+/* ---------------- 划分 ---------------- */
+function splitRatios() {
+  return Object.fromEntries(["train", "val", "test"].map(key => {
+    const value = Number($(`#ratio-${key}`).value);
+    return [key, Number.isFinite(value) ? Math.trunc(value) : 0];
+  }));
+}
+
+function ratioLimit(key, ratios = splitRatios()) {
+  const others = ["train", "val", "test"].filter(item => item !== key).reduce((sum, item) => sum + Math.max(0, ratios[item]), 0);
+  return Math.max(1, Math.min(98, 100 - others));
+}
+
+function setRatioValue(key, rawValue) {
+  const text = String(rawValue ?? "").trim();
+  if (!text) { updateRatioSum(); return; }
+  const requested = Number(text);
+  if (!Number.isFinite(requested)) { updateRatioSum(); return; }
+  const maximum = ratioLimit(key);
+  const value = Math.min(maximum, Math.max(1, Math.trunc(requested)));
+  $(`#ratio-${key}`).value = value;
+  $(`#ratio-${key}-range`).value = value;
+  const note = $("#ratio-limit-note");
+  note.dataset.clamped = requested > maximum ? "1" : "";
+  if (requested > maximum) {
+    note.textContent = `该项当前最多 ${maximum}%，已自动限幅；请先降低其他项释放额度。`;
+  }
+  updateRatioSum();
+}
+
+function expectedCounts(total, ratios) {
+  const raw = { train: total * ratios.train / 100, val: total * ratios.val / 100, test: total * ratios.test / 100 };
+  const counts = { train: Math.floor(raw.train), val: Math.floor(raw.val), test: Math.floor(raw.test) };
+  let remainder = total - counts.train - counts.val - counts.test;
+  const order = ["train", "val", "test"].sort((a, b) => (raw[b] - counts[b]) - (raw[a] - counts[a]));
+  for (let index = 0; index < remainder; index += 1) counts[order[index % 3]] += 1;
+  return counts;
+}
+
+function updateRatioSum() {
+  const ratios = splitRatios();
+  const sum = ratios.train + ratios.val + ratios.test;
+  const node = $("#ratio-sum");
+  node.textContent = `${sum}%`;
+  node.className = sum === 100 ? "" : "invalid";
+  ["train", "val", "test"].forEach(key => {
+    const maximum = ratioLimit(key, ratios);
+    $(`#ratio-${key}`).max = maximum;
+    $(`#ratio-${key}-range`).max = maximum;
+  });
+  $("#split-execute").disabled = sum !== 100;
+  const note = $("#ratio-limit-note");
+  if (note && note.dataset.clamped !== "1") {
+    note.textContent = sum === 100
+      ? "合计已达 100%：各项不能继续增加；降低一项后，其余项会自动获得可增加空间。"
+      : `当前合计 ${sum}%，还可分配 ${Math.max(0, 100 - sum)}%；合计必须为 100% 才能执行。`;
+  }
+  updateExpectedCounts();
+}
+
+function updateExpectedCounts() {
+  const total = state.overview?.split?.total || state.overview?.dataset?.total || 5000;
+  const counts = expectedCounts(total, splitRatios());
+  ["train", "val", "test"].forEach(key => { $(`#ratio-${key}-count`).textContent = `≈ ${numberFormat.format(counts[key])}`; });
+}
+
+async function executeSplit() {
+  const ratios = splitRatios();
+  const button = $("#split-execute");
+  const errorBox = $("#split-error");
+  errorBox.textContent = "";
+  if (ratios.train + ratios.val + ratios.test !== 100) { errorBox.textContent = "三项比例合计必须为 100%"; return; }
+  if (!window.confirm(`将按 ${ratios.train}/${ratios.val}/${ratios.test} 重新划分并用新文件替换 datasets/split.csv，原文件会先备份。继续？`)) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/split/execute", {
+      method: "POST",
+      body: JSON.stringify({ ...ratios, seed: Number($("#split-seed").value) }),
+    });
+    renderSplit(result.split);
+    await loadOverview();
+    toast(`划分完成：${result.counts.train}/${result.counts.val}/${result.counts.test}`);
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* ---------------- 架构 ---------------- */
+function selectedArchitecture() {
+  return state.architecture || state.architectures.find(item => item.default)?.id || "unet";
+}
+
+function renderArchitectures() {
+  const grid = $("#arch-grid");
+  if (!state.architectures.length) { grid.innerHTML = '<div class="card empty-state">架构信息不可用</div>'; return; }
+  if (!state.architectures.some(item => item.id === state.architecture)) {
+    state.architecture = state.architectures.find(item => item.default)?.id || state.architectures[0].id;
+  }
+  grid.innerHTML = state.architectures.map(item => `
+    <button class="arch-card card ${item.id === selectedArchitecture() ? "selected" : ""}" data-arch="${item.id}">
+      <div class="arch-card-head"><span class="arch-name">${escapeHtml(item.name)}</span><span class="badge ${item.id === selectedArchitecture() ? "info" : "neutral"}">${item.id === selectedArchitecture() ? "已选" : item.short}</span></div>
+      <p>${escapeHtml(item.description)}</p>
+      <div class="arch-metrics"><span><b>${paramText(item.params)}</b>参数</span><span><b>${item.num_classes}</b>类别</span></div>
+      <span class="arch-select">${item.id === selectedArchitecture() ? "当前选择" : "选择此架构"}</span>
+    </button>
+  `).join("");
+  renderArchDetail();
+  $("#train-arch-badge").textContent = ARCH_LABELS[selectedArchitecture()];
+  $("#summary-arch").textContent = ARCH_LABELS[selectedArchitecture()];
+}
+
+function renderArchDetail() {
+  const item = state.architectures.find(entry => entry.id === selectedArchitecture());
+  if (!item) return;
+  $("#architecture-selected").textContent = `已选：${item.name}`;
+  $("#arch-detail-title").textContent = `${item.name} · ${paramText(item.params)} 参数`;
+  $("#arch-detail-badge").textContent = item.short;
+  $("#arch-detail-desc").textContent = item.description;
+  $("#arch-summary").innerHTML = item.summary.map(line => `<li>${escapeHtml(line)}</li>`).join("");
+  $("#arch-source").textContent = item.weights;
+}
+
+function selectArchitecture(id, announce = true) {
+  if (!state.architectures.some(item => item.id === id)) return;
+  state.architecture = id;
+  localStorage.setItem("jiqi.architecture", id);
+  renderArchitectures();
+  if (announce) toast(`新训练将使用 ${ARCH_LABELS[id]}`);
+}
+
+/* ---------------- 模型 ---------------- */
 async function loadModels() {
   try {
     const data = await api("/api/models");
@@ -141,16 +360,17 @@ function renderModels(models) {
   $("#models-body").innerHTML = models.map(model => {
     const typeBadge = model.quick
       ? '<span class="badge warning">快速验证产物</span>'
-      : (model.id === "original" ? '<span class="badge info">既有权重</span>' : '<span class="badge success">完整训练产物</span>');
+      : (model.id === "original" ? '<span class="badge info">既有权重</span>' : '<span class="badge success">训练产物</span>');
     const download = model.available
       ? `<a class="download-link" href="/api/models/${encodeURIComponent(model.id)}/download"><svg><use href="#i-download"/></svg>下载 .pth</a>`
       : '<span class="muted">文件不可用</span>';
+    const arch = `<span class="badge ${model.architecture === "deeplabv3plus" ? "violet" : model.architecture === "fcn" ? "cyan" : "info"}">${escapeHtml(model.architecture_name || ARCH_LABELS[model.architecture] || "U-Net")}</span>`;
     return `<tr>
       <td><div class="model-name"><strong>${escapeHtml(model.name)}</strong><span>${escapeHtml(model.id)} · ${escapeHtml(formatDate(model.created_at))}</span></div></td>
+      <td>${arch}</td>
       <td><div class="model-scope">${typeBadge}<small>${escapeHtml(model.scope_label || model.source || "—")}</small></div></td>
       <td class="number-cell">${model.best_epoch ?? "—"}</td>
       <td class="number-cell">${formatNumber(model.val_loss, 6)}</td>
-      <td>${escapeHtml(model.device || "原项目记录")}</td>
       <td class="number-cell">${model.size_bytes ? `${(model.size_bytes / 1024 / 1024).toFixed(2)} MB` : "—"}</td>
       <td>${download}</td>
     </tr>`;
@@ -158,79 +378,183 @@ function renderModels(models) {
 }
 
 function renderModelOptions(models) {
-  const select = $("#evaluate-model");
-  const previous = select.value || "original";
-  select.replaceChildren();
-  models.filter(model => model.available).forEach(model => {
-    const option = document.createElement("option");
-    option.value = model.id;
-    option.textContent = `${model.name}${model.quick ? "（仅流程验证）" : ""}`;
-    select.append(option);
+  [["#evaluate-model", ""], ["#predict-model", ""]].forEach(([selector]) => {
+    const select = $(selector);
+    if (!select) return;
+    const previous = select.value || "original";
+    select.replaceChildren();
+    models.filter(model => model.available).forEach(model => {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = `${model.name} · ${model.architecture_name || ARCH_LABELS[model.architecture] || "U-Net"}`;
+      select.append(option);
+    });
+    if (!select.options.length) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "暂无可用权重";
+      select.append(option);
+    } else if ([...select.options].some(option => option.value === previous)) {
+      select.value = previous;
+    }
   });
-  if (!select.options.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "暂无可用权重";
-    select.append(option);
-  } else if ([...select.options].some(option => option.value === previous)) {
-    select.value = previous;
-  }
 }
 
-function renderGlobal(active) {
+/* ---------------- 训练 ---------------- */
+function renderGlobal(active, external) {
   const status = $("#global-status");
   if (active) {
     status.innerHTML = `<span class="status-dot running"></span><span>${escapeHtml(active.id)} · ${escapeHtml(active.stage)}</span>`;
+  } else if (external) {
+    status.innerHTML = `<span class="status-dot running"></span><span>${escapeHtml(external)}</span>`;
   } else {
     status.innerHTML = '<span class="status-dot idle"></span><span>无运行任务</span>';
   }
-  $("#train-submit").disabled = Boolean(active);
-  $("#evaluate-submit").disabled = Boolean(active);
+  const busy = Boolean(active || external);
+  $("#train-submit").disabled = busy;
+  $("#evaluate-submit").disabled = busy;
+  $("#predict-submit").disabled = busy;
+  const resumeButton = $("#resume-submit");
+  if (resumeButton) resumeButton.disabled = busy;
+  $("#train-continue").disabled = busy;
+}
+
+function resumableTrainTasks() {
+  return state.tasks.filter(task => task.kind === "train" && ["paused", "completed", "failed", "interrupted"].includes(task.status));
+}
+
+function renderResumeSources(selectedId) {
+  const select = $("#resume-source-task");
+  const candidates = resumableTrainTasks();
+  select.innerHTML = candidates.map(task => `<option value="${escapeHtml(task.id)}">${escapeHtml(task.id)} · ${escapeHtml(ARCH_LABELS[task.config?.architecture] || "U-Net")} · ${escapeHtml(task.status)}</option>`).join("");
+  if (candidates.some(task => task.id === selectedId)) select.value = selectedId;
+}
+
+async function loadResumeCheckpoints(taskId) {
+  const select = $("#resume-checkpoint");
+  select.disabled = true;
+  try {
+    const data = await api(`/api/tasks/${encodeURIComponent(taskId)}/checkpoints`);
+    if (state.trainId !== taskId) return;
+    select.innerHTML = '<option value="">自动选择（last 优先）</option>' + data.checkpoints.map(item => {
+      const epoch = item.epoch ?? "—";
+      return `<option value="${escapeHtml(item.name)}">${item.kind === "last" ? "最近保存" : item.kind === "best" ? "最佳权重" : "定期保存"} · 第 ${epoch} 轮 · ${escapeHtml(item.name)}</option>`;
+    }).join("");
+  } catch (error) {
+    select.innerHTML = `<option value="">读取失败：${escapeHtml(error.message)}</option>`;
+  } finally {
+    select.disabled = false;
+  }
+}
+
+function chooseResumeSource(taskId) {
+  const job = state.tasks.find(task => task.id === taskId && task.kind === "train");
+  if (!job) return;
+  state.trainId = taskId;
+  state.resumeSourceId = taskId;
+  localStorage.setItem("jiqi.trainId", taskId);
+  localStorage.setItem("jiqi.resumeSource", taskId);
+  renderTraining(job);
+  switchView("training");
+}
+
+function openResumeHistory() {
+  const candidates = resumableTrainTasks();
+  if (!candidates.length) { toast("暂无可续训的历史任务或 checkpoint", "error"); return; }
+  const preferred = candidates.find(task => task.id === state.resumeSourceId) || candidates[0];
+  chooseResumeSource(preferred.id);
+  $("#resume-panel").hidden = false;
+  $("#resume-source-task").focus();
 }
 
 function renderTraining(job) {
   $("#train-empty").hidden = Boolean(job);
   $("#train-process").hidden = !job;
-  $("#train-status").outerHTML = statusBadge(job?.status).replace('class="badge ', 'id="train-status" class="badge ');
+  const status = $("#train-status");
+  status.outerHTML = statusBadge(job?.status).replace('class="badge ', 'id="train-status" class="badge ');
+  const resumePanel = $("#resume-panel");
   if (!job) {
     $("#train-logs").innerHTML = '<div class="terminal-placeholder">等待真实任务输出……</div>';
+    resumePanel.hidden = true;
+    $("#train-continue").hidden = true;
+    $("#checkpoint-saves").hidden = true;
     return;
   }
   state.trainId = job.id;
+  localStorage.setItem("jiqi.trainId", job.id);
+  const config = job.config || {};
   $("#train-task-id").textContent = job.id;
-  $("#train-device").textContent = `${String(job.config.device).toUpperCase()} · batch ${job.config.batch_size} · lr ${job.config.learning_rate}`;
+  $("#train-device").textContent = `${(config.architecture || "unet").toUpperCase()} · ${String(config.device || "auto").toUpperCase()} · batch ${config.batch_size} · lr ${config.learning_rate}`;
   $("#train-stage").textContent = job.stage || "—";
-  $("#train-batch").textContent = job.batch ? `批次 ${job.batch} / ${job.batches}` : `轮次 ${job.epoch || 0} / ${job.epochs || job.config.epochs}`;
+  const target = job.epochs || config.target_epochs || config.epochs;
+  $("#train-batch").textContent = job.batch ? `批次 ${job.batch} / ${job.batches}` : `轮次 ${job.epoch || 0} / ${target}`;
   const progress = Math.max(0, Math.min(100, Number(job.progress) || 0));
   $("#train-progress").style.width = `${progress}%`;
   $("#train-progress-text").textContent = `${progress.toFixed(1)}%`;
-  const scope = job.result?.scope_label || (job.config.quick
-    ? `快速验证：train 前 ${job.config.train_limit}，val 前 ${job.config.val_limit}`
+  const scope = job.result?.scope_label || (config.quick
+    ? `快速验证：train 前 ${config.train_limit}，val 前 ${config.val_limit}`
     : "完整 train / val 数据集");
-  $("#train-scope").textContent = scope;
+  const resumeInfo = config.resume ? ` · 续训自 ${config.resume.source_task_id}（已完成 ${config.resume.completed_epoch} 轮）` : "";
+  $("#train-scope").textContent = `${scope}${resumeInfo}`;
   renderLossChart(job.history || []);
-  $("#epoch-strip").innerHTML = (job.history || []).map(item =>
-    `<div class="epoch-chip"><b>EPOCH ${item.epoch}</b><span>${formatNumber(item.val_loss, 4)}</span></div>`
+  $("#epoch-strip").innerHTML = (job.history || []).slice(-24).map(item =>
+    `<div class="epoch-chip"><b>EP ${item.epoch}</b><span>${formatNumber(item.val_loss, 4)}</span><em>${typeof item.lr === "number" ? item.lr.toExponential(1) : ""}</em></div>`
   ).join("");
   renderLogs($("#train-logs"), job.logs || []);
+  renderCheckpointSaves(job);
   const result = $("#train-result");
-  if (job.result) {
+  if (job.status === "paused") {
+    result.hidden = false;
+    result.className = "result-banner warning";
+    result.innerHTML = `<strong>已在第 ${job.result?.completed_epoch ?? job.epoch} 轮安全暂停</strong><br>last checkpoint 已落盘；可在下方修改参数后继续训练。`;
+  } else if (job.result && job.status === "completed") {
     result.hidden = false;
     result.className = `result-banner ${job.result.quick ? "warning" : ""}`;
-    result.innerHTML = `<strong>${job.result.quick ? "快速验证产物已保存（非正式模型）" : "训练产物已保存"}</strong><br>最佳轮次 ${job.result.best_epoch} · 最佳 val loss ${formatNumber(job.result.best_val_loss, 6)} · 可在模型管理中下载`;
+    const reason = job.result.stopped_reason === "early_stopping" ? " · 早停触发" : "";
+    result.innerHTML = `<strong>${job.result.quick ? "快速验证产物已保存（非正式模型）" : "训练完成"}</strong><br>完成 ${job.result.completed_epoch} 轮 · 最佳第 ${job.result.best_epoch} 轮 · val loss ${formatNumber(job.result.best_val_loss, 6)}${reason}`;
   } else {
     result.hidden = true;
+  }
+  const pauseButton = $("#train-pause");
+  const isActive = job.status === "running";
+  pauseButton.disabled = !isActive || job.pause_requested;
+  pauseButton.innerHTML = job.pause_requested
+    ? '<svg><use href="#i-pause"/></svg>已请求暂停'
+    : '<svg><use href="#i-pause"/></svg>暂停并保存';
+  $("#pause-note").textContent = isActive
+    ? (job.pause_requested ? "将在本轮结束保存 last checkpoint 并确认 paused。" : "暂停请求在本轮结束的安全边界生效。")
+    : "只有运行中的训练任务可暂停。";
+  const canResume = ["paused", "completed", "failed", "interrupted"].includes(job.status);
+  resumePanel.hidden = !canResume;
+  $("#train-continue").hidden = !canResume;
+  if (canResume) {
+    state.resumeSourceId = job.id;
+    localStorage.setItem("jiqi.resumeSource", job.id);
+    renderResumeSources(job.id);
+    $("#resume-source").textContent = `来源 ${job.id} · 当前最佳 ${formatNumber(job.result?.best_val_loss, 6)}`;
+    if (!resumePanel.dataset.for || resumePanel.dataset.for !== job.id) {
+      resumePanel.dataset.for = job.id;
+      $("#resume-epochs").value = 2;
+      $("#resume-lr").value = config.learning_rate ?? 0.001;
+      $("#resume-batch").value = config.batch_size ?? 2;
+      $("#resume-optimizer").value = config.optimizer || "adam";
+      $("#resume-wd").value = config.weight_decay ?? 0;
+      $("#resume-scheduler").value = config.scheduler || "none";
+      loadResumeCheckpoints(job.id);
+    }
   }
   renderError($("#train-error"), job);
 }
 
 function renderLossChart(history) {
   const svg = $("#loss-chart");
+  if (!svg) return;
   if (!history.length) {
-    svg.innerHTML = '<text class="chart-empty" x="320" y="110" text-anchor="middle">完成第一轮后显示真实损失曲线</text>';
+    svg.innerHTML = '<text class="chart-empty" x="320" y="120" text-anchor="middle">完成第一轮后显示真实损失与学习率</text>';
+    renderLrChart([]);
     return;
   }
-  const width = 640, height = 230, left = 45, right = 18, top = 15, bottom = 28;
+  const width = 640, height = 250, left = 48, right = 36, top = 16, bottom = 30;
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
   const maxValue = Math.max(...history.flatMap(item => [item.train_loss, item.val_loss]), 0.001) * 1.12;
   const x = index => left + (history.length === 1 ? plotWidth / 2 : index / (history.length - 1) * plotWidth);
@@ -239,19 +563,49 @@ function renderLossChart(history) {
   const valPoints = history.map((item, index) => `${x(index)},${y(item.val_loss)}`).join(" ");
   const grid = Array.from({ length: 5 }, (_, index) => {
     const gy = top + index / 4 * plotHeight;
-    const value = maxValue * (1 - index / 4);
-    return `<line class="grid" x1="${left}" y1="${gy}" x2="${width - right}" y2="${gy}"/><text class="axis-label" x="${left - 8}" y="${gy + 3}" text-anchor="end">${value.toFixed(3)}</text>`;
+    return `<line class="grid" x1="${left}" y1="${gy}" x2="${width - right}" y2="${gy}"/><text class="axis-label" x="${left - 8}" y="${gy + 3}" text-anchor="end">${(maxValue * (1 - index / 4)).toFixed(3)}</text>`;
   }).join("");
   const labels = history.map((item, index) => {
-    if (history.length > 12 && index % Math.ceil(history.length / 12) !== 0 && index !== history.length - 1) return "";
+    if (history.length > 14 && index % Math.ceil(history.length / 14) !== 0 && index !== history.length - 1) return "";
     return `<text class="axis-label" x="${x(index)}" y="${height - 8}" text-anchor="middle">${item.epoch}</text>`;
   }).join("");
-  const trainDots = history.map((item, index) => `<circle class="train-point" cx="${x(index)}" cy="${y(item.train_loss)}" r="3"><title>Epoch ${item.epoch} · Train ${formatNumber(item.train_loss)}</title></circle>`).join("");
-  const valDots = history.map((item, index) => `<circle class="val-point" cx="${x(index)}" cy="${y(item.val_loss)}" r="3"><title>Epoch ${item.epoch} · Val ${formatNumber(item.val_loss)}</title></circle>`).join("");
-  svg.innerHTML = `${grid}${labels}<polyline class="train-line" points="${trainPoints}"/><polyline class="val-line" points="${valPoints}"/>${trainDots}${valDots}`;
+  const dots = history.map((item, index) =>
+    `<circle class="train-point" cx="${x(index)}" cy="${y(item.train_loss)}" r="3"><title>Epoch ${item.epoch} · Train ${formatNumber(item.train_loss)}</title></circle>` +
+    `<circle class="val-point" cx="${x(index)}" cy="${y(item.val_loss)}" r="3"><title>Epoch ${item.epoch} · Val ${formatNumber(item.val_loss)}</title></circle>`
+  ).join("");
+  svg.innerHTML = `${grid}${labels}<polyline class="train-line" points="${trainPoints}"/><polyline class="val-line" points="${valPoints}"/>${dots}`;
+  renderLrChart(history);
+}
+
+function renderLrChart(history) {
+  let svg = $("#lr-chart");
+  if (!svg) {
+    svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.id = "lr-chart";
+    svg.setAttribute("class", "lr-chart");
+    svg.setAttribute("viewBox", "0 0 640 70");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "每轮学习率曲线");
+    const anchor = $("#loss-chart");
+    anchor.parentElement.insertBefore(svg, anchor.nextSibling);
+  }
+  const points = history.filter(item => typeof item.lr === "number");
+  if (!points.length) { svg.innerHTML = '<text class="chart-empty" x="320" y="34" text-anchor="middle">暂无学习率记录</text>'; return; }
+  const width = 640, left = 48, right = 36, top = 10, height = 62;
+  const maxLr = Math.max(...points.map(item => item.lr), 1e-9);
+  const minLr = Math.min(...points.map(item => item.lr), maxLr);
+  const span = Math.max(maxLr - minLr, maxLr * 0.05);
+  const x = index => left + (points.length === 1 ? (width - left - right) / 2 : index / (points.length - 1) * (width - left - right));
+  const y = value => top + (1 - (value - minLr) / span) * (height - top - 12);
+  const poly = points.map((item, index) => `${x(index)},${y(item.lr)}`).join(" ");
+  svg.innerHTML = `<line class="grid" x1="${left}" y1="${height - 12}" x2="${width - right}" y2="${height - 12}"/>
+    <polyline class="lr-line" points="${poly}"/>
+    <text class="axis-label" x="${left - 8}" y="18" text-anchor="end">${maxLr.toExponential(2)}</text>
+    <text class="axis-label" x="${left - 8}" y="${height - 10}" text-anchor="end">${minLr.toExponential(2)}</text>`;
 }
 
 function renderLogs(element, logs) {
+  if (!element) return;
   const nearBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 50;
   element.innerHTML = logs.length
     ? logs.map(item => `<div class="log-line ${item.level === "error" ? "error" : ""}"><time>${escapeHtml(logTime(item.time))}</time><span>${escapeHtml(item.message)}</span></div>`).join("")
@@ -265,17 +619,162 @@ function renderError(element, job) {
   if (hasError) $("pre", element).textContent = `${job.error || "未知错误"}\n\n${job.traceback || "无额外堆栈；请查看任务日志。"}`;
 }
 
+function updateCheckpointPlan() {
+  const interval = Math.max(0, Math.min(100, Math.trunc(Number($("#checkpoint-interval").value) || 0)));
+  const epochs = Math.max(1, Math.trunc(Number($('[name="epochs"]', $("#train-form")).value) || 1));
+  const plan = [];
+  if (interval > 0) for (let epoch = interval; epoch <= epochs; epoch += interval) plan.push(epoch);
+  $("#checkpoint-plan").textContent = plan.length
+    ? `保存计划：第 ${plan.slice(0, 8).join("、")}${plan.length > 8 ? "…" : ""} 轮，共 ${plan.length} 次定期 checkpoint；best / last 照常保存。`
+    : "不生成定期 checkpoint；best / last 仍会保存。";
+}
+
+function renderCheckpointSaves(job) {
+  const saves = job?.checkpoints || [];
+  $("#checkpoint-saves").hidden = !saves.length;
+  $("#checkpoint-save-list").innerHTML = saves.slice(-6).reverse().map(item =>
+    `<div class="checkpoint-save-item"><span class="badge success">成功</span><b>第 ${item.epoch} 轮</b><code>${escapeHtml(item.name)}</code><small>${item.kind === "best" ? "最佳权重" : "定期保存"}</small></div>`
+  ).join("");
+  saves.forEach(item => {
+    const key = `${job.id}:${item.kind}:${item.name}:${item.epoch}`;
+    if (state.statusesReady && state.checkpointJobs.has(job.id) && !state.checkpointSeen.has(key)) {
+      toast(`第 ${item.epoch} 轮保存成功：${item.name}`);
+    }
+    state.checkpointSeen.add(key);
+  });
+  state.checkpointJobs.add(job.id);
+}
+
+function renderSchedulerFields() {
+  const kind = $("#scheduler").value;
+  const container = $("#scheduler-fields");
+  const templates = {
+    none: "",
+    step: `<div class="form-row two-cols"><label>step_size<input type="number" name="step_size" value="5" min="1" max="100"></label><label>gamma<input type="number" name="gamma" value="0.5" min="0.0001" max="1" step="0.05"></label></div>`,
+    cosine: `<div class="form-row two-cols"><label>T_max<input type="number" name="t_max" value="10" min="1" max="200"></label><label>eta_min<input type="number" name="eta_min" value="0" min="0" max="1" step="0.00001"></label></div>`,
+    plateau: `<div class="form-row two-cols"><label>factor<input type="number" name="plateau_factor" value="0.5" min="0.0001" max="1" step="0.05"></label><label>patience<input type="number" name="plateau_patience" value="2" min="1" max="50"></label></div>`,
+  };
+  container.innerHTML = templates[kind] || "";
+}
+
+async function submitTraining(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $("#train-submit");
+  const errorBox = $("#train-form-error");
+  errorBox.textContent = "";
+  button.disabled = true;
+  try {
+    const data = new FormData(form);
+    const quick = $("#train-quick").checked;
+    const payload = {
+      architecture: selectedArchitecture(),
+      epochs: Number(data.get("epochs")),
+      batch_size: Number(data.get("batch_size")),
+      learning_rate: Number(data.get("learning_rate")),
+      device: data.get("device"),
+      optimizer: data.get("optimizer"),
+      momentum: Number(data.get("momentum") || 0.9),
+      weight_decay: Number(data.get("weight_decay") || 0),
+      scheduler: data.get("scheduler"),
+      step_size: Number(data.get("step_size") || 5),
+      gamma: Number(data.get("gamma") || 0.5),
+      t_max: Number(data.get("t_max") || 0),
+      eta_min: Number(data.get("eta_min") || 0),
+      plateau_factor: Number(data.get("plateau_factor") || 0.5),
+      plateau_patience: Number(data.get("plateau_patience") || 2),
+      checkpoint_interval: Number(data.get("checkpoint_interval") || 0),
+      grad_clip: Number(data.get("grad_clip") || 0),
+      early_stopping: {
+        enabled: $("#early-enabled").checked,
+        patience: Number(data.get("early_patience") || 3),
+        min_delta: Number(data.get("early_min_delta") || 0),
+      },
+      quick,
+    };
+    if (quick) {
+      payload.train_limit = Number(data.get("train_limit"));
+      payload.val_limit = Number(data.get("val_limit"));
+    }
+    const response = await api("/api/train", { method: "POST", body: JSON.stringify(payload) });
+    state.trainId = response.task.id;
+    renderTraining(response.task);
+    toast(`训练任务 ${state.trainId} 已启动`);
+    await loadTasks();
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function pauseTraining() {
+  if (!state.trainId) return;
+  try {
+    const response = await api(`/api/tasks/${encodeURIComponent(state.trainId)}/pause`, { method: "POST", body: "{}" });
+    renderTraining(response.task);
+    toast("暂停请求已提交，将在本轮结束时保存");
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function resumeTraining() {
+  const sourceId = $("#resume-source-task").value || state.resumeSourceId || state.trainId;
+  if (!sourceId) return;
+  const errorBox = $("#resume-error");
+  errorBox.textContent = "";
+  const button = $("#resume-submit");
+  button.disabled = true;
+  $("#train-continue").disabled = true;
+  try {
+    const job = state.tasks.find(task => task.id === sourceId);
+    const config = job?.config || {};
+    const payload = {
+      architecture: config.architecture,
+      checkpoint: $("#resume-checkpoint").value,
+      epochs: Number($("#resume-epochs").value),
+      batch_size: Number($("#resume-batch").value),
+      learning_rate: Number($("#resume-lr").value),
+      device: config.device || "auto",
+      optimizer: $("#resume-optimizer").value,
+      momentum: config.momentum ?? 0.9,
+      weight_decay: Number($("#resume-wd").value),
+      scheduler: $("#resume-scheduler").value,
+      step_size: config.step_size ?? 5,
+      gamma: config.gamma ?? 0.5,
+      t_max: config.t_max ?? 0,
+      eta_min: config.eta_min ?? 0,
+      plateau_factor: config.plateau_factor ?? 0.5,
+      plateau_patience: config.plateau_patience ?? 2,
+      checkpoint_interval: config.checkpoint_interval ?? 1,
+      grad_clip: config.grad_clip ?? 0,
+      early_stopping: config.early_stopping || { enabled: false, patience: 3, min_delta: 0 },
+    };
+    const response = await api(`/api/tasks/${encodeURIComponent(sourceId)}/resume`, { method: "POST", body: JSON.stringify(payload) });
+    state.trainId = response.task.id;
+    state.resumeSourceId = response.task.id;
+    localStorage.setItem("jiqi.trainId", response.task.id);
+    localStorage.setItem("jiqi.resumeSource", response.task.id);
+    renderTraining(response.task);
+    toast(`续训任务 ${state.trainId} 已启动`);
+    await loadTasks();
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    $("#train-continue").disabled = false;
+  }
+}
 function renderEvaluation(job) {
   $("#evaluation-empty").hidden = Boolean(job);
   $("#evaluation-running").hidden = !job;
-  if (!job) {
-    $("#evaluation-results").hidden = true;
-    return;
-  }
+  if (!job) { $("#evaluation-results").hidden = true; return; }
   state.evaluationId = job.id;
   $("#evaluation-stage").textContent = job.stage || "—";
-  $("#evaluation-status").outerHTML = statusBadge(job.status).replace('class="badge ', 'id="evaluation-status" class="badge ');
-  $("#evaluation-task-id").textContent = `${job.id} · ${job.config.model_name}`;
+  const status = $("#evaluation-status");
+  status.outerHTML = statusBadge(job.status).replace('class="badge ', 'id="evaluation-status" class="badge ');
+  $("#evaluation-task-id").textContent = `${job.id} · ${job.config?.model_name || ""}`;
   $("#evaluation-batch").textContent = job.batch ? `批次 ${job.batch} / ${job.batches}` : "准备数据";
   $("#evaluation-progress").style.width = `${Math.max(0, Math.min(100, Number(job.progress) || 0))}%`;
   renderLogs($("#evaluation-logs"), (job.logs || []).slice(-30));
@@ -288,7 +787,8 @@ function renderEvaluationResults(result) {
   $("#evaluation-results").hidden = false;
   const context = $("#evaluation-context");
   context.className = `result-context ${result.quick ? "quick" : ""}`;
-  context.innerHTML = `<strong>${result.quick ? "快速验证结果 · 非完整测试集指标" : "完整测试集结果"}</strong><span>${escapeHtml(result.scope_label)} · ${escapeHtml(result.model_name)} · ${escapeHtml(result.device)}</span>`;
+  const split = result.split?.sha256 ? ` · 划分 ${result.split.sha256.slice(0, 12)}` : "";
+  context.innerHTML = `<strong>${result.quick ? "快速验证 · 非完整测试集指标" : "完整测试集结果"}</strong><span>${escapeHtml(result.scope_label)} · ${escapeHtml(result.model_name)} · ${escapeHtml(result.architecture || "")} · ${escapeHtml(result.device)}${split}</span>`;
   $("#metric-accuracy").textContent = formatPercent(result.pixel_accuracy);
   $("#metric-miou").textContent = formatPercent(result.miou);
   $("#metric-class-count").textContent = `${result.evaluated_classes} / 13 个 union > 0 类别`;
@@ -310,74 +810,6 @@ function renderEvaluationResults(result) {
 
 function imagePanel(source, label, note, alt) {
   return `<div class="image-panel"><img src="${escapeHtml(source)}" alt="${escapeHtml(alt)}" loading="lazy"><div class="image-label"><span>${label}</span><span>${note}</span></div></div>`;
-}
-
-function noticeTaskTransitions(tasks) {
-  tasks.forEach(job => {
-    const previous = state.statuses[job.id];
-    if (state.statusesReady && previous === "running" && job.status === "completed") {
-      toast(`${job.title} ${job.id} 已完成`);
-      if (job.kind === "train") loadModels();
-    }
-    if (state.statusesReady && previous === "running" && job.status === "failed") {
-      toast(`${job.title}失败：${job.error || "请查看详情"}`, "error");
-    }
-    state.statuses[job.id] = job.status;
-  });
-  state.statusesReady = true;
-}
-
-async function loadTasks() {
-  if (state.polling) return;
-  state.polling = true;
-  try {
-    const data = await api("/api/tasks");
-    state.tasks = data.tasks;
-    state.trainId = data.tasks.find(task => task.kind === "train")?.id || null;
-    state.evaluationId = data.tasks.find(task => task.kind === "evaluate")?.id || null;
-    const train = data.tasks.find(task => task.id === state.trainId) || null;
-    const evaluation = data.tasks.find(task => task.id === state.evaluationId) || null;
-    renderGlobal(data.active);
-    renderTraining(train);
-    renderEvaluation(evaluation);
-    noticeTaskTransitions(data.tasks);
-    state.pollErrors = 0;
-  } catch (error) {
-    state.pollErrors += 1;
-    if (state.pollErrors === 1) $("#global-status").innerHTML = '<span class="status-dot"></span><span>本地服务连接中断</span>';
-  } finally {
-    state.polling = false;
-  }
-}
-
-async function submitTraining(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const button = $("#train-submit");
-  const errorBox = $("#train-form-error");
-  errorBox.textContent = "";
-  button.disabled = true;
-  try {
-    const data = new FormData(form);
-    const quick = $("#train-quick").checked;
-    const payload = {
-      epochs: Number(data.get("epochs")), batch_size: Number(data.get("batch_size")),
-      learning_rate: Number(data.get("learning_rate")), device: data.get("device"), quick,
-    };
-    if (quick) {
-      payload.train_limit = Number(data.get("train_limit"));
-      payload.val_limit = Number(data.get("val_limit"));
-    }
-    const response = await api("/api/train", { method: "POST", body: JSON.stringify(payload) });
-    state.trainId = response.task.id;
-    renderTraining(response.task);
-    toast(`训练任务 ${state.trainId} 已启动`);
-    await loadTasks();
-  } catch (error) {
-    errorBox.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
 }
 
 async function submitEvaluation(event) {
@@ -405,12 +837,292 @@ async function submitEvaluation(event) {
   }
 }
 
+/* ---------------- 预测 ---------------- */
+function setupDropzone() {
+  const input = $("#predict-file");
+  const zone = $("#dropzone");
+  const choose = () => input.click();
+  zone.addEventListener("click", choose);
+  zone.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") choose(); });
+  zone.addEventListener("dragover", event => { event.preventDefault(); zone.classList.add("dragover"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", event => {
+    event.preventDefault();
+    zone.classList.remove("dragover");
+    if (event.dataTransfer.files?.[0]) acceptPredictFile(event.dataTransfer.files[0]);
+  });
+  input.addEventListener("change", () => { if (input.files?.[0]) acceptPredictFile(input.files[0]); });
+  $("#predict-clear").addEventListener("click", clearPredictFile);
+  $("#predict-opacity").addEventListener("input", event => {
+    const value = Number(event.target.value);
+    $("#opacity-value").textContent = `${value}%`;
+    $("#predict-image-mask").style.opacity = String(value / 100);
+  });
+  $$(".viewer-tab").forEach(tab => tab.addEventListener("click", () => {
+    state.viewerMode = tab.dataset.mode;
+    $$(".viewer-tab").forEach(item => item.classList.toggle("active", item === tab));
+    applyViewerMode();
+  }));
+  $("#download-overlay").addEventListener("click", downloadOverlay);
+}
+
+function acceptPredictFile(file) {
+  const errorBox = $("#predict-error");
+  errorBox.textContent = "";
+  if (!["image/png", "image/jpeg"].includes(file.type)) { errorBox.textContent = "仅支持 PNG / JPEG"; return; }
+  if (file.size > 10 * 1024 * 1024) { errorBox.textContent = "图片大小超过 10 MB"; return; }
+  state.predictFile = file;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const source = String(reader.result);
+    state.predictFileData = source;
+    $("#predict-thumb").hidden = false;
+    $("#predict-thumb-img").src = source;
+    $("#predict-file-name").textContent = file.name;
+    $("#predict-file-size").textContent = `${(file.size / 1024).toFixed(1)} KB · ${file.type}`;
+    $("#dropzone").hidden = true;
+  };
+  reader.onerror = () => { errorBox.textContent = "读取文件失败"; };
+  reader.readAsDataURL(file);
+}
+
+function clearPredictFile() {
+  state.predictFile = null;
+  state.predictFileData = null;
+  $("#predict-file").value = "";
+  $("#predict-thumb").hidden = true;
+  $("#dropzone").hidden = false;
+}
+
+function renderPredictProgress(job) {
+  const progress = Math.max(0, Math.min(100, Number(job?.progress) || 0));
+  $("#predict-progress-bar").style.width = `${progress}%`;
+  $("#predict-progress-value").textContent = `${Math.round(progress)}%`;
+  const failed = ["failed", "interrupted"].includes(job?.status);
+  const phase = failed ? "error" : (job?.status === "completed" ? "complete" : (job?.phase || "upload"));
+  $("#predict-progress-stage").textContent = failed ? `错误：${job.stage || "预测失败"}` : (job?.stage || "等待后端阶段");
+  $("#predict-progress").classList.toggle("error", failed);
+  const order = ["upload", "model", "inference", "result", "complete"];
+  const currentIndex = order.indexOf(phase);
+  $$("#predict-steps li").forEach(item => {
+    const index = order.indexOf(item.dataset.phase);
+    item.classList.toggle("done", currentIndex > index || phase === "complete");
+    item.classList.toggle("active", currentIndex === index && phase !== "complete");
+    item.classList.toggle("error", failed && index === Math.max(0, order.indexOf(job?.phase || "upload")));
+  });
+  $("#predict-progress-error").textContent = failed ? (job.error || "预测失败，可修改输入后重试。") : "";
+  if (failed) {
+    $("#predict-status").textContent = "失败";
+    $("#predict-status").className = "badge danger";
+  } else if (job?.status === "running") {
+    $("#predict-status").textContent = "处理中";
+    $("#predict-status").className = "badge info";
+  }
+}
+
+async function submitPrediction(event) {
+  event.preventDefault();
+  const errorBox = $("#predict-error");
+  errorBox.textContent = "";
+  $("#predict-progress-error").textContent = "";
+  if (!state.predictFileData) { errorBox.textContent = "请先选择 PNG / JPEG 图片"; return; }
+  const button = $("#predict-submit");
+  button.disabled = true;
+  let started = false;
+  try {
+    const response = await api("/api/predict", {
+      method: "POST",
+      body: JSON.stringify({
+        async: true,
+        model_id: $("#predict-model").value,
+        image: state.predictFileData,
+        opacity: Number($("#predict-opacity").value) / 100,
+      }),
+    });
+    started = true;
+    state.predictTaskId = response.task.id;
+    localStorage.setItem("jiqi.predictTaskId", response.task.id);
+    renderPredictProgress(response.task);
+    toast(`预测任务 ${response.task.id} 已提交`);
+    await loadTasks();
+  } catch (error) {
+    errorBox.textContent = error.message;
+    $("#predict-status").textContent = "失败";
+    $("#predict-status").className = "badge danger";
+  } finally {
+    button.disabled = started;
+  }
+}
+
+function renderPrediction(result) {
+  state.predictResult = result;
+  $("#predict-empty").hidden = true;
+  $("#predict-result").hidden = false;
+  $("#predict-status").textContent = "已完成";
+  $("#predict-status").className = "badge success";
+  $("#predict-image-original").src = result.images.original;
+  $("#predict-image-mask").src = result.images.prediction;
+  $("#predict-image-mask").style.opacity = String(($("#predict-opacity").value || 55) / 100);
+  $("#download-prediction").href = result.images.prediction;
+  $("#download-prediction").setAttribute("download", `prediction-${result.task_id}.png`);
+  $("#predict-meta").innerHTML = `
+    <div><span>模型</span><strong>${escapeHtml(result.model_name)}</strong></div>
+    <div><span>架构</span><strong>${escapeHtml(ARCH_LABELS[result.architecture] || result.architecture)}</strong></div>
+    <div><span>输入尺寸</span><strong>${result.original_size.width} × ${result.original_size.height}</strong></div>
+    <div><span>推理耗时</span><strong>${result.inference_ms} ms</strong></div>
+    <div><span>设备</span><strong>${escapeHtml(result.device)}</strong></div>
+    <div><span>权重轮次</span><strong>${result.checkpoint_epoch ?? "—"}</strong></div>`;
+  $("#predict-distribution").innerHTML = result.distribution.map(item =>
+    `<div class="dist-row"><span>${String(item.id).padStart(2, "0")} ${escapeHtml(item.name)}</span><div class="dist-bar"><i style="width:${(item.ratio * 100).toFixed(1)}%;background:${classInfo[item.id][1]}"></i></div><em>${(item.ratio * 100).toFixed(1)}%</em></div>`
+  ).join("");
+  applyViewerMode();
+  window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+}
+
+function applyViewerMode() {
+  const original = $("#predict-image-original");
+  const mask = $("#predict-image-mask");
+  if (state.viewerMode === "original") { original.style.visibility = "visible"; mask.style.visibility = "hidden"; }
+  else if (state.viewerMode === "prediction") { original.style.visibility = "hidden"; mask.style.visibility = "visible"; }
+  else { original.style.visibility = "visible"; mask.style.visibility = "visible"; }
+}
+
+async function loadPredictions() {
+  try {
+    const data = await api("/api/predictions");
+    if (!state.predictResult && data.predictions?.length) {
+      renderPrediction(data.predictions[0]);
+      $("#predict-status").textContent = "上次结果";
+    }
+  } catch { /* 最近结果不是关键路径 */ }
+}
+
+function downloadOverlay() {
+  const result = state.predictResult;
+  if (!result) return;
+  const original = new Image();
+  const mask = new Image();
+  let loaded = 0;
+  const draw = () => {
+    loaded += 1;
+    if (loaded < 2) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = mask.naturalWidth || 512;
+    canvas.height = mask.naturalHeight || 384;
+    const context = canvas.getContext("2d");
+    context.drawImage(original, 0, 0, canvas.width, canvas.height);
+    context.globalAlpha = Number($("#predict-opacity").value) / 100;
+    context.drawImage(mask, 0, 0, canvas.width, canvas.height);
+    context.globalAlpha = 1;
+    const link = document.createElement("a");
+    link.download = `overlay-${result.task_id}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+  original.onload = draw;
+  mask.onload = draw;
+  original.src = result.images.original;
+  mask.src = result.images.prediction;
+}
+
+/* ---------------- 任务轮询 ---------------- */
+function noticeTaskTransitions(tasks) {
+  tasks.forEach(job => {
+    const previous = state.statuses[job.id];
+    if (state.statusesReady && previous === "running" && job.status === "completed" && job.kind !== "predict") {
+      toast(`${job.title || job.kind} ${job.id} 已完成`);
+      if (job.kind === "train") loadModels();
+    }
+    if (state.statusesReady && previous === "running" && job.status === "paused") {
+      toast(`训练已安全暂停：${job.id}`);
+      loadModels();
+    }
+    if (state.statusesReady && previous === "running" && job.status === "failed") {
+      toast(`${job.title || job.kind}失败：${job.error || "请查看详情"}`, "error");
+    }
+    state.statuses[job.id] = job.status;
+  });
+  state.statusesReady = true;
+}
+
+async function loadTasks() {
+  if (state.polling) return;
+  state.polling = true;
+  try {
+    const data = await api("/api/tasks");
+    state.tasks = data.tasks;
+    const activeTrain = data.active?.kind === "train" ? data.active.id : null;
+    const preferredTrain = activeTrain || state.trainId || localStorage.getItem("jiqi.trainId");
+    state.trainId = data.tasks.some(task => task.kind === "train" && task.id === preferredTrain)
+      ? preferredTrain
+      : (data.tasks.find(task => task.kind === "train")?.id || null);
+    state.evaluationId = data.tasks.find(task => task.kind === "evaluate")?.id || null;
+    const train = data.tasks.find(task => task.id === state.trainId) || null;
+    const evaluation = data.tasks.find(task => task.id === state.evaluationId) || null;
+    renderGlobal(data.active, data.external);
+    renderTraining(train);
+    renderEvaluation(evaluation);
+    if (!state.predictTaskId && data.active?.kind === "predict") state.predictTaskId = data.active.id;
+    const prediction = data.tasks.find(task => task.kind === "predict" && task.id === state.predictTaskId) || null;
+    if (prediction) {
+      renderPredictProgress(prediction);
+      if (prediction.status === "completed" && prediction.result && state.predictResult?.task_id !== prediction.result.task_id) {
+        renderPrediction(prediction.result);
+        toast(`推理完成：${prediction.result.inference_ms} ms`);
+      }
+    }
+    noticeTaskTransitions(data.tasks);
+    state.pollErrors = 0;
+  } catch (error) {
+    console.error("任务轮询失败", error);
+    state.pollErrors += 1;
+    if (state.pollErrors === 1) $("#global-status").innerHTML = '<span class="status-dot"></span><span>本地服务连接中断</span>';
+  } finally {
+    state.polling = false;
+  }
+}
+
+/* ---------------- 事件 ---------------- */
 function bindEvents() {
   $$(".nav-item").forEach(item => item.addEventListener("click", () => switchView(item.dataset.view)));
   $("#menu-button").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $("#overview-refresh").addEventListener("click", () => loadOverview(true));
   $("#models-refresh").addEventListener("click", loadModels);
   $("#train-quick").addEventListener("change", event => { $("#train-limits").hidden = !event.target.checked; });
+  $("#early-enabled").addEventListener("change", event => { $("#early-fields").hidden = !event.target.checked; });
+  $("#optimizer").addEventListener("change", event => {
+    $("#momentum-field").hidden = event.target.value !== "sgd";
+    $("#summary-opt").textContent = event.target.options[event.target.selectedIndex].text;
+  });
+  $("#scheduler").addEventListener("change", renderSchedulerFields);
+  $$(".ratio-row input[type=range]").forEach(input => input.addEventListener("input", event => {
+    const key = event.target.closest(".ratio-row").dataset.split;
+    setRatioValue(key, event.target.value);
+  }));
+  ["train", "val", "test"].forEach(key => {
+    const number = $(`#ratio-${key}`);
+    number.addEventListener("input", event => setRatioValue(key, event.target.value));
+    number.addEventListener("change", event => { if (!event.target.value.trim()) setRatioValue(key, 1); });
+  });
+  $("#split-execute").addEventListener("click", executeSplit);
+  $("#arch-grid").addEventListener("click", event => {
+    const card = event.target.closest(".arch-card");
+    if (card) selectArchitecture(card.dataset.arch);
+  });
+  $("#arch-use").addEventListener("click", () => {
+    switchView("training");
+    $("#train-arch-badge").textContent = ARCH_LABELS[selectedArchitecture()];
+    $("#summary-arch").textContent = ARCH_LABELS[selectedArchitecture()];
+  });
+  $("#train-form").addEventListener("submit", submitTraining);
+  $("#checkpoint-interval").addEventListener("input", updateCheckpointPlan);
+  $('[name="epochs"]', $("#train-form")).addEventListener("input", updateCheckpointPlan);
+  $("#train-pause").addEventListener("click", pauseTraining);
+  $("#resume-submit").addEventListener("click", resumeTraining);
+  $("#train-continue").addEventListener("click", resumeTraining);
+  $("#resume-history").addEventListener("click", openResumeHistory);
+  $("#resume-source-task").addEventListener("change", event => chooseResumeSource(event.target.value));
+  $("#evaluate-form").addEventListener("submit", submitEvaluation);
   $("#evaluate-mode").addEventListener("change", event => {
     const quick = event.target.value === "quick";
     $("#evaluate-limit-label").hidden = !quick;
@@ -418,16 +1130,18 @@ function bindEvents() {
       ? "快速模式固定使用 test split 前 N 个真实样本，结果不代表完整测试集表现。"
       : "完整模式遍历 test split 全部真实样本；仅前 6 个样本生成三联图，指标仍覆盖全部样本。";
   });
-  $("#train-form").addEventListener("submit", submitTraining);
-  $("#evaluate-form").addEventListener("submit", submitEvaluation);
+  $("#predict-form").addEventListener("submit", submitPrediction);
+  setupDropzone();
 }
 
 async function initialize() {
   renderPalette();
+  renderSchedulerFields();
+  updateCheckpointPlan();
   bindEvents();
   switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "overview");
   await Promise.all([loadOverview(), loadModels(), loadTasks()]);
-  setInterval(loadTasks, 1200);
+  setInterval(loadTasks, 1500);
 }
 
 document.addEventListener("DOMContentLoaded", initialize);

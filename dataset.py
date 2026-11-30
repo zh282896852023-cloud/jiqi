@@ -17,10 +17,13 @@ NUM_CLASSES = 13
 
 class LyftSegDataset(Dataset):
 
-    def __init__(self, split):
+    def __init__(self, split, csv_path=None):
         self.rows = []
+        source = Path(csv_path) if csv_path else CSV_PATH
+        if not source.is_file():
+            raise FileNotFoundError(f"划分文件不存在：{source}")
 
-        with open(CSV_PATH, "r", encoding="utf-8-sig") as f:
+        with open(source, "r", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
 
             self.rows = [
