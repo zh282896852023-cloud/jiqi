@@ -5,3 +5,10 @@
 *.pyc
 *.tmp
 *.log
+
+/runtime.json
+/dataset-archives/dataA.zip
+/dataset-archives/dataC.zip
+/dataset-archives/dataD.zip
+/dataset-archives/dataE.zip
+/dataset-archives/dataE-05.zip
