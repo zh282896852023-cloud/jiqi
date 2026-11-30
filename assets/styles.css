@@ -422,6 +422,29 @@ input, select { transition: border-color .18s, box-shadow .18s, background .18s;
 .legend-item i { width: 10px; height: 10px; border: 1px solid #00000012; border-radius: 2px; }
 .badge.violet { color: #6152bd; background: #f1eeff; border-color: #e0daf9; }
 .badge.cyan { color: #147f8d; background: #ecf9fb; border-color: #d2edf1; }
+.augmentation-card { margin-bottom: 20px; padding: 24px; }
+.heading-badges { display: flex; align-items: center; gap: 7px; }
+.augmentation-layout { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 24px; }
+.augmentation-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.augmentation-option { min-height: 82px; padding: 12px; display: flex; align-items: flex-start; gap: 9px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: border-color .18s, background .18s, transform .18s; }
+.augmentation-option:hover { transform: translateY(-1px); border-color: #bdcee5; }
+.augmentation-option input { width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--blue); }
+.augmentation-option strong { display: block; color: #34445a; font-size: 12px; }
+.augmentation-option small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.augmentation-option input:checked + span strong { color: var(--blue); }
+.augmentation-option:has(input:checked) { background: var(--blue-soft); border-color: #c8daf8; }
+.rotation-control { margin-top: 16px; padding: 12px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; }
+.rotation-control > label { display: flex; justify-content: space-between; color: #46556b; font-size: 11px; font-weight: 600; }
+.rotation-control output { color: var(--blue); font: 600 12px var(--mono); }
+.rotation-control > div { margin-top: 10px; display: grid; grid-template-columns: 1fr 76px 48px; align-items: center; gap: 10px; }
+.rotation-control input[type=range] { width: 100%; margin: 0; accent-color: var(--blue); }
+.rotation-control input[type=number] { margin: 0; }
+.rotation-control div span { color: var(--muted); font-size: 10px; }
+.augmentation-actions { display: flex; align-items: center; gap: 12px; }
+.augmentation-current { padding: 16px; background: #f7f9fc; border: 1px solid var(--line); border-radius: 8px; }
+.augmentation-current > strong { display: block; margin: 12px 0 16px; color: #2f4057; font-size: 13px; line-height: 1.8; }
+.form-success { min-height: 18px; margin: 8px 0 0; color: var(--success); font-size: 11px; }
+@media (max-width: 1000px) { .augmentation-layout { grid-template-columns: 1fr; } .augmentation-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .checkpoint-control > label { display: block; margin-bottom: 7px; color: #46556b; font-size: 11px; font-weight: 600; }
 .checkpoint-input-row { display: flex; align-items: center; gap: 8px; }
 .checkpoint-input-row input { width: 110px; margin: 0; }

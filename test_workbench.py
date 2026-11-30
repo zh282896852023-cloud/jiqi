@@ -1,15 +1,20 @@
 import json
+import random
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import torch
+from PIL import Image
 from torch.optim import Adam
 
 import splitter
-from app import atomic_write_json, choose_resume_checkpoint, json_safe
+from app import atomic_write_json, choose_resume_checkpoint, json_safe, load_augmentation, snapshot_training
+from augmentation import DEFAULT_AUGMENTATION, apply_augmentation, validate_augmentation
+from dataset import LyftSegDataset
 from models.factory import build_model, normalize_architecture, resolve_checkpoint_architecture
 from runner import atomic_save_checkpoint, checkpoint_payload, load_checkpoint_model, resolve_best_epoch, scheduler_signature, summarize_confusion
 
@@ -94,6 +99,85 @@ class SplitTests(unittest.TestCase):
         self.assertTrue(all(row["mask"].replace("y/", "x/") == row["image"] for row in first))
 
 
+class AugmentationTests(unittest.TestCase):
+    def setUp(self):
+        self.config = validate_augmentation({
+            "horizontal_flip": True, "random_crop": True, "color_jitter": True,
+            "random_erasing": True, "rotation_degrees": 10,
+            "flip_prob": 1.0, "erase_prob": 1.0,
+        })
+
+    def test_validation_defaults_and_strict_ranges(self):
+        self.assertEqual(validate_augmentation(None), DEFAULT_AUGMENTATION)
+        for bad in (
+            {"horizontal_flip": 1}, {"rotation_degrees": True}, {"rotation_degrees": 31},
+            {"rotation_degrees": float("nan")}, {"flip_prob": -0.1}, {"crop_scale_min": 0},
+            {"color_strength": float("inf")}, {"unknown": True},
+        ):
+            with self.assertRaises(ValueError):
+                validate_augmentation(bad)
+
+    def test_geometry_is_synchronized_and_rotation_keeps_discrete_labels(self):
+        base = np.zeros((48, 64, 3), dtype=np.uint8)
+        base[8:32, 10:42] = 12
+        image = Image.fromarray(base, "RGB")
+        mask = Image.fromarray(base.copy(), "RGB")
+        config = validate_augmentation({"horizontal_flip": True, "random_crop": True, "flip_prob": 1.0})
+        out_image, out_mask = apply_augmentation(image, mask, config, random.Random(7))
+        self.assertTrue(np.array_equal(np.asarray(out_image), np.asarray(out_mask)))
+        rotated_image, rotated_mask = apply_augmentation(image, mask, validate_augmentation({"rotation_degrees": 15}), random.Random(3))
+        self.assertEqual(rotated_image.size, image.size)
+        self.assertEqual(rotated_mask.size, mask.size)
+        self.assertTrue(set(np.unique(np.asarray(rotated_mask))).issubset({0, 12}))
+
+    def test_color_and_erasing_never_modify_mask(self):
+        base = np.zeros((32, 40, 3), dtype=np.uint8)
+        base[:, :, 0] = 7
+        image = Image.fromarray(base, "RGB")
+        mask = Image.fromarray(np.full((32, 40, 3), 5, dtype=np.uint8), "RGB")
+        out_image, out_mask = apply_augmentation(
+            image, mask,
+            validate_augmentation({"color_jitter": True, "random_erasing": True, "erase_prob": 1.0}),
+            random.Random(11),
+        )
+        self.assertTrue(np.array_equal(np.asarray(out_mask), np.asarray(mask)))
+        self.assertFalse(np.array_equal(np.asarray(out_image), np.asarray(image)))
+
+    def test_dataset_scope_size_and_label_range(self):
+        train = LyftSegDataset("train", augmentation=self.config)
+        val_default = LyftSegDataset("val")
+        val_ignored = LyftSegDataset("val", augmentation=self.config)
+        random.seed(9)
+        image, mask = train[0]
+        self.assertEqual(tuple(image.shape), (3, 384, 512))
+        self.assertEqual(tuple(mask.shape), (384, 512))
+        self.assertEqual(mask.dtype, torch.int64)
+        self.assertGreaterEqual(int(mask.min()), 0)
+        self.assertLess(int(mask.max()), 13)
+        first = val_default[0]
+        second = val_ignored[0]
+        self.assertTrue(torch.equal(first[0], second[0]))
+        self.assertTrue(torch.equal(first[1], second[1]))
+        self.assertFalse(LyftSegDataset("train").augmentation_active)
+        self.assertFalse(val_ignored.augmentation_active)
+
+    def test_config_reload_and_training_snapshot(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "augmentation.json"
+            run_dir = root / "run"
+            run_dir.mkdir()
+            with patch("app.AUGMENTATION_PATH", path):
+                self.assertEqual(load_augmentation(), DEFAULT_AUGMENTATION)
+                atomic_write_json(path, self.config)
+                self.assertEqual(load_augmentation(), self.config)
+                config = {}
+                snapshot_training(config, run_dir)
+                self.assertEqual(config["augmentation"], self.config)
+                self.assertEqual(json.loads((run_dir / "augmentation.json").read_text(encoding="utf-8")), self.config)
+                self.assertTrue((run_dir / "split_snapshot.csv").is_file())
+
+
 class ResumeCheckpointTests(unittest.TestCase):
     def test_resume_checkpoint_selection(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -135,6 +219,7 @@ class ArchitectureTests(unittest.TestCase):
         self.assertEqual(payload["completed_epoch"], 3)
         self.assertEqual(payload["architecture"], "unet")
         self.assertTrue(payload["paused"])
+        self.assertEqual(payload["augmentation"], DEFAULT_AUGMENTATION)
 
     def test_checkpoint_payload_keeps_best_epoch(self):
         model = build_model("unet")

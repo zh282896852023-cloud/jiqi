@@ -123,6 +123,28 @@
           </div>
         </article>
 
+        <article class="card augmentation-card">
+          <div class="card-heading"><div><span class="section-kicker">AUGMENTATION</span><h2>数据增强设置</h2></div><div class="heading-badges"><span class="badge warning" id="aug-dirty" hidden>有未保存修改</span><span class="badge neutral" id="aug-state">全部关闭</span></div></div>
+          <div class="augmentation-layout">
+            <div class="augmentation-controls">
+              <div class="augmentation-options">
+                <label class="augmentation-option"><input type="checkbox" id="aug-flip"><span><strong>水平翻转</strong><small>RGB 与 mask 同步翻转 · p=0.5</small></span></label>
+                <label class="augmentation-option"><input type="checkbox" id="aug-crop"><span><strong>随机裁剪</strong><small>同步裁剪后恢复尺寸 · scale≥0.6</small></span></label>
+                <label class="augmentation-option"><input type="checkbox" id="aug-color"><span><strong>颜色抖动</strong><small>仅 RGB 亮度/对比度/色彩 · ±0.2</small></span></label>
+                <label class="augmentation-option"><input type="checkbox" id="aug-erase"><span><strong>随机擦除</strong><small>仅遮挡 RGB · mask 原样保留 · p=0.25</small></span></label>
+              </div>
+              <div class="rotation-control">
+                <label for="aug-rotation">旋转角度 <output id="aug-rotation-value">0°</output></label>
+                <div><input type="range" id="aug-rotation" min="0" max="30" step="1" value="0"><input type="number" id="aug-rotation-number" min="0" max="30" step="1" value="0" aria-label="旋转角度数值"><span>±角度</span></div>
+              </div>
+              <p class="field-hint">几何操作共享随机参数，mask 使用最近邻；旋转 mask 补 0 背景。最终固定 512×384 / 13 类。仅训练集启用，验证、测试与图片预测不增强。</p>
+              <div class="augmentation-actions"><button class="button primary" id="aug-save"><svg><use href="#i-check"/></svg>应用增强配置</button><span class="muted">新训练在启动时保存独立快照；续训继承来源配置。</span></div>
+              <p class="form-error" id="aug-error" role="alert"></p><p class="form-success" id="aug-success" role="status"></p>
+            </div>
+            <aside class="augmentation-current"><span class="section-kicker">当前已应用</span><strong id="aug-summary">全部关闭（保持原始训练行为）</strong><dl class="fact-list compact"><div><dt>更新时间</dt><dd id="aug-updated">尚未保存</dd></div><div><dt>作用范围</dt><dd id="aug-scope">仅训练集</dd></div></dl></aside>
+          </div>
+        </article>
+
         <article class="card palette-card">
           <div class="card-heading"><div><span class="section-kicker">语义体系</span><h2>CARLA 13 类标签色板</h2></div><span class="muted">Ground Truth 与预测使用同一映射</span></div>
           <div class="class-palette" id="class-palette"></div>

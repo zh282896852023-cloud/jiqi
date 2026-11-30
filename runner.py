@@ -24,6 +24,7 @@ if str(WORKSPACE) not in sys.path:
     sys.path.insert(0, str(WORKSPACE))
 
 from dataset import LyftSegDataset
+from augmentation import DEFAULT_AUGMENTATION, augmentation_summary, validate_augmentation
 from models.factory import build_model, normalize_architecture, resolve_checkpoint_architecture
 
 NUM_CLASSES = 13
@@ -281,6 +282,7 @@ def checkpoint_payload(epoch, model, optimizer, scheduler, config, history, best
         "config": config,
         "split_sha256": split.get("sha256"),
         "split_counts": split.get("counts"),
+        "augmentation": config.get("augmentation") or dict(DEFAULT_AUGMENTATION),
         "rng": rng_state(),
         "paused": paused,
         "updated_at": now_iso(),
@@ -321,6 +323,7 @@ def model_metadata(task_id, config, architecture, split, best_epoch, best_val_lo
         "split": {"sha256": split.get("sha256"), "counts": split.get("counts")},
         "split_sha256": split.get("sha256"),
         "split_counts": split.get("counts"),
+        "augmentation": config.get("augmentation") or dict(DEFAULT_AUGMENTATION),
         "artifact": str((run_dir / cp_names["best"]).relative_to(WORKSPACE)),
         "last_artifact": str((run_dir / cp_names["last"]).relative_to(WORKSPACE)),
     }
@@ -331,6 +334,7 @@ def train(request, run_dir):
     task_id = request["task_id"]
     architecture = normalize_architecture(config.get("architecture"))
     split = config.get("split") or {}
+    config["augmentation"] = validate_augmentation(config.get("augmentation"))
     split_csv = Path(config["split_csv"])
     if not split_csv.is_file():
         raise RuntimeError(f"划分快照不存在：{split_csv}")
@@ -346,8 +350,9 @@ def train(request, run_dir):
     log(f"随机种子：{seed}；架构：{architecture}")
 
     emit("progress", stage="加载训练集与验证集", progress=1, batch=0, batches=0)
-    full_train = LyftSegDataset("train", csv_path=split_csv)
+    full_train = LyftSegDataset("train", csv_path=split_csv, augmentation=config["augmentation"])
     full_val = LyftSegDataset("val", csv_path=split_csv)
+    log(f"数据增强（仅训练集）：{augmentation_summary(config['augmentation'])}；验证集保持原样")
     train_set = limited_dataset(full_train, config.get("train_limit"))
     val_set = limited_dataset(full_val, config.get("val_limit"))
     train_loader = make_loader(train_set, config["batch_size"], True, device, seed)

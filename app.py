@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import splitter
+from augmentation import augmentation_enabled, augmentation_summary, validate_augmentation
 
 ROOT = Path(__file__).resolve().parent
 ARCHITECTURE_IDS = ("unet", "deeplabv3plus", "fcn")
@@ -31,6 +32,7 @@ CSV_PATH = ROOT / "datasets" / "split.csv"
 JOBS_DIR = ROOT / "jobs"
 RUNS_DIR = ROOT / "runs"
 MODELS_PATH = ROOT / "models.json"
+AUGMENTATION_PATH = ROOT / "datasets" / "augmentation.json"
 RUNTIME_PATH = ROOT / "runtime.json"
 ASSETS_DIR = ROOT / "assets"
 EVENT_PREFIX = "__EVENT__"
@@ -91,6 +93,23 @@ def atomic_write_json(path: Path, data):
     except OSError:
         pass
     raise last_error
+
+
+def load_augmentation():
+    return validate_augmentation(read_json(AUGMENTATION_PATH, None))
+
+
+def augmentation_state():
+    config = load_augmentation()
+    stat = AUGMENTATION_PATH.stat() if AUGMENTATION_PATH.is_file() else None
+    return {
+        "config": config,
+        "enabled": augmentation_enabled(config),
+        "summary": augmentation_summary(config),
+        "updated_at": datetime.fromtimestamp(stat.st_mtime).astimezone().isoformat(timespec="seconds") if stat else None,
+        "path": str(AUGMENTATION_PATH),
+        "scope": "仅训练集；验证、测试与图片预测不增强",
+    }
 
 
 def read_json(path: Path, default=None):
@@ -176,6 +195,13 @@ def snapshot_split(config, run_dir):
         "source": "datasets/split.csv",
     }
     config["split_csv"] = str(destination)
+
+
+def snapshot_training(config, run_dir):
+    """训练启动时同时固化划分与当前已应用的增强配置。"""
+    snapshot_split(config, run_dir)
+    config["augmentation"] = load_augmentation()
+    atomic_write_json(run_dir / "augmentation.json", config["augmentation"])
 
 
 def copy_split_snapshot(source_run_dir, config, run_dir):
@@ -569,6 +595,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response({"architectures": self.server.architectures, "default": "unet"})
             elif path == "/api/split":
                 self.json_response(splitter.current_info())
+            elif path == "/api/augmentation":
+                self.json_response(augmentation_state())
             elif path == "/api/models":
                 self.json_response({"models": self.server.registry.list()})
             elif path == "/api/tasks":
@@ -622,7 +650,7 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_body()
             if path == "/api/train":
                 config = self.validate_train(body)
-                job = self.server.manager.start("train", config, prepare=snapshot_split)
+                job = self.server.manager.start("train", config, prepare=snapshot_training)
                 self.json_response({"task": job}, 202)
             elif path == "/api/evaluate":
                 config = self.validate_evaluation(body)
@@ -631,6 +659,10 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/split/execute":
                 result = self.handle_split(body)
                 self.json_response(result)
+            elif path == "/api/augmentation":
+                config = validate_augmentation(body)
+                atomic_write_json(AUGMENTATION_PATH, config)
+                self.json_response(augmentation_state())
             elif re.fullmatch(r"/api/tasks/[^/]+/pause", path):
                 task_id = path.split("/")[3]
                 job = self.server.manager.request_pause(task_id)
@@ -769,6 +801,7 @@ class Handler(BaseHTTPRequestHandler):
             "quick": bool(source_config.get("quick")),
             "train_limit": source_config.get("train_limit"),
             "val_limit": source_config.get("val_limit"),
+            "augmentation": validate_augmentation(source_config.get("augmentation")),
             "initial_history": history[-400:],
             "resume": {
                 "source_task_id": task_id,
@@ -782,6 +815,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def prepare_resume(self, task_id, config, run_dir):
         copy_split_snapshot(RUNS_DIR / task_id, config, run_dir)
+        # 续训固定继承来源任务的增强快照，不读取之后可能修改的全局配置。
+        config["augmentation"] = validate_augmentation(config.get("augmentation"))
+        atomic_write_json(run_dir / "augmentation.json", config["augmentation"])
 
     def validate_evaluation(self, body):
         model_id = str(body.get("model_id", "original"))
@@ -1073,6 +1109,7 @@ def main():
             "image_size": [512, 384],
             "architectures": architectures,
             "split": info,
+            "augmentation": augmentation_state(),
         }
 
     server.overview = overview

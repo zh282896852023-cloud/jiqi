@@ -31,6 +31,8 @@ const state = {
   architecture: localStorage.getItem("jiqi.architecture") || null,
   predictFile: null,
   predictResult: null,
+  augmentation: null,
+  augmentationDirty: false,
   viewerMode: "overlay",
 };
 
@@ -150,6 +152,7 @@ async function loadOverview(showMessage = false) {
       renderArchitectures();
     }
     renderOverview(data);
+    renderAugmentation(data.augmentation);
     if (showMessage) toast("已重新读取数据与环境状态");
   } catch (error) {
     if (showMessage) toast(error.message, "error");
@@ -183,6 +186,77 @@ function renderOverview(data) {
   const totalCount = data.split?.total || total;
   $("#split-total").textContent = numberFormat.format(totalCount);
   updateExpectedCounts();
+}
+
+function renderAugmentation(data) {
+  if (!data) return;
+  state.augmentation = data;
+  $("#aug-summary").textContent = data.summary;
+  $("#aug-updated").textContent = data.updated_at ? formatDate(data.updated_at) : "默认配置 · 尚未保存";
+  $("#aug-scope").textContent = data.scope;
+  $("#aug-state").textContent = data.enabled ? "已应用" : "全部关闭";
+  $("#aug-state").className = `badge ${data.enabled ? "info" : "neutral"}`;
+  $("#aug-dirty").hidden = !state.augmentationDirty;
+  if (!state.augmentationDirty) {
+    const config = data.config;
+    $("#aug-flip").checked = config.horizontal_flip;
+    $("#aug-crop").checked = config.random_crop;
+    $("#aug-color").checked = config.color_jitter;
+    $("#aug-erase").checked = config.random_erasing;
+    $("#aug-rotation").value = config.rotation_degrees;
+    $("#aug-rotation-number").value = config.rotation_degrees;
+    $("#aug-rotation-value").textContent = `${config.rotation_degrees}°`;
+  }
+}
+
+function markAugmentationDirty() {
+  state.augmentationDirty = true;
+  $("#aug-dirty").hidden = false;
+  $("#aug-success").textContent = "";
+  $("#aug-error").textContent = "";
+}
+
+function setAugRotation(rawValue) {
+  const parsed = Number(rawValue);
+  const value = Number.isFinite(parsed) ? Math.max(0, Math.min(30, Math.trunc(parsed))) : 0;
+  $("#aug-rotation").value = value;
+  $("#aug-rotation-number").value = value;
+  $("#aug-rotation-value").textContent = `${value}°`;
+  markAugmentationDirty();
+}
+
+function augmentationPayload() {
+  const current = state.augmentation?.config || {};
+  return {
+    horizontal_flip: $("#aug-flip").checked,
+    random_crop: $("#aug-crop").checked,
+    color_jitter: $("#aug-color").checked,
+    random_erasing: $("#aug-erase").checked,
+    rotation_degrees: Number($("#aug-rotation-number").value),
+    flip_prob: current.flip_prob ?? 0.5,
+    crop_scale_min: current.crop_scale_min ?? 0.6,
+    color_strength: current.color_strength ?? 0.2,
+    erase_prob: current.erase_prob ?? 0.25,
+  };
+}
+
+async function saveAugmentation() {
+  const button = $("#aug-save");
+  button.disabled = true;
+  $("#aug-error").textContent = "";
+  $("#aug-success").textContent = "";
+  try {
+    const data = await api("/api/augmentation", { method: "POST", body: JSON.stringify(augmentationPayload()) });
+    state.augmentationDirty = false;
+    renderAugmentation(data);
+    $("#aug-success").textContent = `保存成功：${data.summary}`;
+    toast("数据增强配置已保存，新训练将使用此快照");
+  } catch (error) {
+    $("#aug-error").textContent = `保存失败：${error.message}`;
+    toast(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderSplit(split) {
@@ -1104,6 +1178,10 @@ function bindEvents() {
     number.addEventListener("input", event => setRatioValue(key, event.target.value));
     number.addEventListener("change", event => { if (!event.target.value.trim()) setRatioValue(key, 1); });
   });
+  $("#aug-save").addEventListener("click", saveAugmentation);
+  ["#aug-flip", "#aug-crop", "#aug-color", "#aug-erase"].forEach(selector => $(selector).addEventListener("change", markAugmentationDirty));
+  $("#aug-rotation").addEventListener("input", event => setAugRotation(event.target.value));
+  $("#aug-rotation-number").addEventListener("input", event => setAugRotation(event.target.value));
   $("#split-execute").addEventListener("click", executeSplit);
   $("#arch-grid").addEventListener("click", event => {
     const card = event.target.closest(".arch-card");

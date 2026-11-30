@@ -1,10 +1,13 @@
 
 from pathlib import Path
 import csv
+import random
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
 from PIL import Image
+
+from augmentation import augmentation_enabled, apply_augmentation, validate_augmentation
 
 # 项目路径
 ROOT = Path(__file__).resolve().parent
@@ -17,8 +20,12 @@ NUM_CLASSES = 13
 
 class LyftSegDataset(Dataset):
 
-    def __init__(self, split, csv_path=None):
+    def __init__(self, split, csv_path=None, augmentation=None):
         self.rows = []
+        self.split = split
+        self.augmentation = validate_augmentation(augmentation)
+        # 未显式传配置时完全关闭，保持原 train.py 与直接运行 dataset.py 的旧行为。
+        self.augmentation_active = split == "train" and augmentation is not None and augmentation_enabled(self.augmentation)
         source = Path(csv_path) if csv_path else CSV_PATH
         if not source.is_file():
             raise FileNotFoundError(f"划分文件不存在：{source}")
@@ -44,23 +51,18 @@ class LyftSegDataset(Dataset):
         image_path = ROOT / row["image"]
         mask_path = ROOT / row["mask"]
 
-        # 读取 RGB 图片
-        with Image.open(image_path) as img:
-            img = img.convert("RGB")
-            img = img.resize(
-                IMAGE_SIZE,
-                Image.Resampling.BILINEAR
-            )
-            image = np.asarray(img, dtype=np.float32) / 255.0
+        # 读取 RGB 图片与离散 Seg 标签，几何增强使用同一组随机参数。
+        with Image.open(image_path) as source:
+            img = source.convert("RGB")
+        with Image.open(mask_path) as source:
+            mask = source.convert("RGB")
+        if self.augmentation_active:
+            img, mask = apply_augmentation(img, mask, self.augmentation, rng=random)
 
-        # 读取 Seg 标签
-        with Image.open(mask_path) as mask:
-            mask = mask.convert("RGB")
-            mask = mask.resize(
-                IMAGE_SIZE,
-                Image.Resampling.NEAREST
-            )
-            mask = np.asarray(mask)[:, :, 0].copy()
+        img = img.resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
+        mask = mask.resize(IMAGE_SIZE, Image.Resampling.NEAREST)
+        image = np.asarray(img, dtype=np.float32) / 255.0
+        mask = np.asarray(mask)[:, :, 0].copy()
 
         # 检查标签范围
         if mask.min() < 0 or mask.max() >= NUM_CLASSES:
