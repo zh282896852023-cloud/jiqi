@@ -3,7 +3,8 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const numberFormat = new Intl.NumberFormat("zh-CN");
-const viewNames = { overview: "数据概览", training: "训练配置 / 过程", models: "模型管理", evaluation: "测试评估" };
+const viewNames = { home: "首页", overview: "数据集", training: "实验室", models: "模型管理", evaluation: "测试评估", about: "关于" };
+const appViews = new Set(["overview", "training", "models", "evaluation"]);
 const classInfo = [
   ["未标注", "#000000"], ["建筑", "#464646"], ["栅栏", "#be9999"], ["其他", "#faaaa0"],
   ["行人", "#dc143c"], ["杆", "#999999"], ["道路标线", "#9dea32"], ["道路", "#804080"],
@@ -72,12 +73,26 @@ function statusBadge(status) {
 function switchView(name) {
   if (!viewNames[name]) return;
   $$(".view").forEach(view => view.classList.toggle("active", view.id === `view-${name}`));
-  $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
+  $$(".site-nav-item").forEach(item => {
+    const active = item.dataset.view === name;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  const isApp = appViews.has(name);
+  document.body.classList.toggle("app-mode", isApp);
+  document.body.classList.toggle("home-mode", !isApp);
   $("#breadcrumb-current").textContent = viewNames[name];
-  $("#sidebar").classList.remove("open");
+  closeNav();
   history.replaceState(null, "", `#${name}`);
   if (name === "models") loadModels();
+  if (window.JiqiGlobe) window.JiqiGlobe.setActive(name === "home");
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function closeNav() {
+  $("#site-nav").classList.remove("open");
+  $("#nav-toggle").setAttribute("aria-expanded", "false");
 }
 
 function renderPalette() {
@@ -120,6 +135,17 @@ function renderOverview(data) {
   $("#original-checkpoint").textContent = checkpoint
     ? `第 ${checkpoint.epoch ?? "?"} 轮 · val loss ${formatNumber(checkpoint.val_loss, 6)}`
     : (data.original_model_available ? "文件可用" : "不可用");
+  const homeTotal = $("#home-total");
+  if (homeTotal) {
+    const classes = data.num_classes ?? "—";
+    const resolution = Array.isArray(data.image_size) ? `${data.image_size[0]} × ${data.image_size[1]}` : "—";
+    homeTotal.textContent = numberFormat.format(total);
+    $("#home-classes").textContent = classes;
+    $("#home-resolution").textContent = resolution;
+    $("#about-total").textContent = numberFormat.format(total);
+    $("#about-classes").textContent = classes;
+    $("#about-resolution").textContent = resolution;
+  }
 }
 
 async function loadModels() {
@@ -406,8 +432,11 @@ async function submitEvaluation(event) {
 }
 
 function bindEvents() {
-  $$(".nav-item").forEach(item => item.addEventListener("click", () => switchView(item.dataset.view)));
-  $("#menu-button").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+  $$("[data-view]").forEach(item => item.addEventListener("click", () => switchView(item.dataset.view)));
+  $("#nav-toggle").addEventListener("click", () => {
+    const opened = $("#site-nav").classList.toggle("open");
+    $("#nav-toggle").setAttribute("aria-expanded", String(opened));
+  });
   $("#overview-refresh").addEventListener("click", () => loadOverview(true));
   $("#models-refresh").addEventListener("click", loadModels);
   $("#train-quick").addEventListener("change", event => { $("#train-limits").hidden = !event.target.checked; });
@@ -425,7 +454,7 @@ function bindEvents() {
 async function initialize() {
   renderPalette();
   bindEvents();
-  switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "overview");
+  switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "home");
   await Promise.all([loadOverview(), loadModels(), loadTasks()]);
   setInterval(loadTasks, 1200);
 }
