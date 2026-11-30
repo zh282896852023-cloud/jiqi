@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
+ <defs><linearGradient id="blue" x1="20" y1="15" x2="90" y2="95" gradientUnits="userSpaceOnUse"><stop stop-color="#169bd5"/><stop offset="1" stop-color="#075db7"/></linearGradient><linearGradient id="aqua" x1="15" y1="65" x2="100" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#29b9ed"/><stop offset="1" stop-color="#00d6cb"/></linearGradient></defs>
+ <path d="M22 31V23a10 10 0 0 1 10-10h12M78 13h12a10 10 0 0 1 10 10v8M22 70v10a10 10 0 0 0 10 10h12M78 90h12a10 10 0 0 0 10-10V70" stroke="url(#blue)" stroke-width="5" stroke-linecap="round"/>
+ <path d="M33 48a28 28 0 0 1 24-26M61 22a28 28 0 0 1 18 8M82 33a28 28 0 0 1 7 15M46 46a15 15 0 0 1 24-8M73 41a15 15 0 0 1 3 6" stroke="url(#aqua)" stroke-width="4.5"/>
+ <circle cx="61" cy="48" r="3.5" fill="url(#aqua)"/>
+ <path d="M7 74C-4 62 29 53 54 49 24 58 6 70 20 78 14 78 9 77 7 74ZM88 39c37 1 42 20 6 32-6 2-13 4-20 5 40-14 46-30 14-37Z" fill="url(#aqua)"/>
+ <path d="M28 82C41 64 60 54 94 51 70 60 66 72 76 82H55l3-9h-7l-4 9Z" fill="url(#blue)"/>
+ <path d="m54 69 4-5 5-.2-4 5Zm8-9 4-3 5-.3-4 3Zm11-6 4-1 6-.6-5 1.6Z" fill="#fff"/>
+</svg>

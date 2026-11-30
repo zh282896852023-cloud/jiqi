@@ -22,6 +22,10 @@ window.JiqiGlobe = (function () {
   ];
   const COLOR_WEIGHTS = [0.33, 0.29, 0.18, 0.12, 0.08];
   const COLOR_STYLES = COLORS.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
+  const LIGHT_STYLES = ["rgb(8, 111, 160)", "rgb(36, 102, 201)", "rgb(26, 65, 152)", "rgb(107, 75, 188)", "rgb(40, 115, 162)"];
+  const isLight = () => document.documentElement.dataset.theme === "light";
+  const pointColor = index => (isLight() ? LIGHT_STYLES : COLOR_STYLES)[index];
+  const blendMode = () => isLight() ? "source-over" : "lighter";
   const GRID_STYLE = "rgba(104, 214, 255, 0.075)";
   const ALPHA_LEVELS = 6;
   const FOCAL = 3.2;
@@ -40,7 +44,7 @@ window.JiqiGlobe = (function () {
     projX: null,
     projY: null,
     projD: null,
-    yaw: 0.6,
+    yaw: -0.48,
     pitch: -0.14,
     yawSpeed: 0,
     pitchSpeed: 0,
@@ -75,21 +79,24 @@ window.JiqiGlobe = (function () {
   }
 
   function buildParticles() {
-    const shellCount = Math.max(900, Math.min(2100, Math.round((globe.width * globe.height) / 240)));
+    const earth = window.JiqiEarthPoints;
+    if (!earth?.length) return;
+    const shellCount = earth.length;
     const shell = [];
     for (let index = 0; index < shellCount; index += 1) {
-      const point = spherePoint();
-      const scale = 0.962 + Math.random() * 0.07;
+      const [x, y, z, land] = earth[index];
+      const point = { x, y, z };
+      const scale = 1;
       shell.push({
         x: point.x * scale,
         y: point.y * scale,
         z: point.z * scale,
         // 幂次分布：多数细密小粒子 + 少量亮点，大小不再一致
-        size: 0.4 + Math.pow(Math.random(), 2.3) * 1.9,
-        alpha: 0.3 + Math.random() * 0.7,
+        size: (land ? 1.0 + Math.pow(Math.random(), 2) * 1.15 : 0.3 + Math.random() * 0.25) * Math.max(0.65, Math.min(1.15, globe.width / 620)),
+        alpha: land ? 0.68 + Math.random() * 0.32 : 0.12 + Math.random() * 0.12,
         phase: Math.random() * TAU,
         twinkle: 0.3 + Math.random() * 1.2,
-        color: randomColorIndex(),
+        color: land ? (Math.random() < 0.78 ? 0 : Math.random() < 0.65 ? 4 : 1) : 2,
         node: false,
       });
     }
@@ -102,7 +109,7 @@ window.JiqiGlobe = (function () {
       shell[target].twinkle = 0.35 + Math.random() * 0.45;
     }
     // 球体内部点状星云：半径越小越稀疏，亮度更低。
-    const nebulaCount = Math.round(shellCount * 0.18);
+    const nebulaCount = 0;
     for (let index = 0; index < nebulaCount; index += 1) {
       const point = spherePoint();
       const depth = Math.pow(Math.random(), 1.5) * 0.88;
@@ -123,7 +130,7 @@ window.JiqiGlobe = (function () {
     globe.projD = new Float32Array(shell.length);
     buildLinks(shell, shellCount);
 
-    const floaterCount = 26;
+    const floaterCount = 12;
     globe.floaters = Array.from({ length: floaterCount }, () => {
       const point = spherePoint();
       return {
@@ -146,7 +153,7 @@ window.JiqiGlobe = (function () {
     const links = [];
     const seen = new Set();
     const maxSq = 0.03;
-    const anchors = Math.min(84, shellCount);
+    const anchors = Math.min(36, shellCount);
     for (let step = 0; step < anchors; step += 1) {
       const a = Math.floor(Math.random() * shellCount);
       const pa = shell[a];
@@ -230,7 +237,7 @@ window.JiqiGlobe = (function () {
     if (rect.width < 2 || rect.height < 2) return;
     globe.width = rect.width;
     globe.height = rect.height;
-    globe.radius = Math.min(rect.width, rect.height) * 0.39;
+    globe.radius = Math.min(rect.width, rect.height) * 0.405;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
@@ -265,7 +272,7 @@ window.JiqiGlobe = (function () {
   function drawGlow(centerX, centerY) {
     const radius = globe.radius;
     const glow = context.createRadialGradient(centerX, centerY, radius * 0.15, centerX, centerY, radius * 1.54);
-    glow.addColorStop(0, "rgba(38, 116, 224, 0.20)");
+    glow.addColorStop(0, "rgba(38, 116, 224, 0.085)");
     glow.addColorStop(0.52, "rgba(28, 82, 190, 0.075)");
     glow.addColorStop(1, "rgba(10, 26, 66, 0)");
     context.fillStyle = glow;
@@ -282,8 +289,8 @@ window.JiqiGlobe = (function () {
     // 球体边缘光晕
     const rim = context.createRadialGradient(centerX, centerY, radius * 0.78, centerX, centerY, radius * 1.22);
     rim.addColorStop(0, "rgba(88, 196, 255, 0)");
-    rim.addColorStop(0.55, "rgba(96, 206, 255, 0.07)");
-    rim.addColorStop(0.86, "rgba(120, 222, 255, 0.05)");
+    rim.addColorStop(0.55, isLight() ? "rgba(32, 124, 210, 0.08)" : "rgba(96, 206, 255, 0.22)");
+    rim.addColorStop(0.86, isLight() ? "rgba(32, 124, 210, 0.025)" : "rgba(120, 222, 255, 0.10)");
     rim.addColorStop(1, "rgba(60, 128, 255, 0)");
     context.fillStyle = rim;
     context.fillRect(0, 0, globe.width, globe.height);
@@ -291,8 +298,8 @@ window.JiqiGlobe = (function () {
 
   // 经纬线：单条路径一次描边，成本很低。
   function drawGrid(cosYaw, sinYaw, cosPitch, sinPitch, centerX, centerY, scale) {
-    context.globalCompositeOperation = "lighter";
-    context.strokeStyle = GRID_STYLE;
+    context.globalCompositeOperation = blendMode();
+    context.strokeStyle = isLight() ? "rgba(42, 102, 170, 0.13)" : GRID_STYLE;
     context.lineWidth = 0.7;
     context.beginPath();
     for (let line = 0; line < globe.grid.length; line += 1) {
@@ -314,14 +321,14 @@ window.JiqiGlobe = (function () {
     const xs = globe.projX;
     const ys = globe.projY;
     const ds = globe.projD;
-    context.globalCompositeOperation = "lighter";
+    context.globalCompositeOperation = blendMode();
     context.lineWidth = 0.6;
     for (let index = 0; index < globe.links.length; index += 1) {
       const link = globe.links[index];
       const near = Math.min(ds[link.a], ds[link.b]);
       if (near < -0.3) continue;
       context.globalAlpha = link.alpha * Math.min(1, (near + 0.3) / 0.8);
-      context.strokeStyle = COLOR_STYLES[link.color];
+      context.strokeStyle = pointColor(link.color);
       context.beginPath();
       context.moveTo(xs[link.a], ys[link.a]);
       context.lineTo(xs[link.b], ys[link.b]);
@@ -334,7 +341,7 @@ window.JiqiGlobe = (function () {
   // 两条不完整椭圆轨道，逐段按深度淡入淡出。
   function drawRings(time, cosYaw, sinYaw, cosPitch, sinPitch, centerX, centerY, scale) {
     const segments = 34;
-    context.globalCompositeOperation = "lighter";
+    context.globalCompositeOperation = blendMode();
     context.lineWidth = 1;
     for (let r = 0; r < globe.rings.length; r += 1) {
       const ring = globe.rings[r];
@@ -343,7 +350,7 @@ window.JiqiGlobe = (function () {
       const sinTX = Math.sin(ring.tiltX);
       const cosTZ = Math.cos(ring.tiltZ);
       const sinTZ = Math.sin(ring.tiltZ);
-      context.strokeStyle = COLOR_STYLES[ring.color];
+      context.strokeStyle = pointColor(ring.color);
       let prevX = 0;
       let prevY = 0;
       let prevDepth = 0;
@@ -381,10 +388,10 @@ window.JiqiGlobe = (function () {
     const LIFE = 0.55;
     while (trail.length && time - trail[0].t > LIFE) trail.shift();
     if (trail.length < 2) return;
-    context.globalCompositeOperation = "lighter";
+    context.globalCompositeOperation = blendMode();
     context.lineWidth = 2;
     context.lineCap = "round";
-    context.strokeStyle = COLOR_STYLES[0];
+    context.strokeStyle = pointColor(0);
     for (let index = 1; index < trail.length; index += 1) {
       const from = trail[index - 1];
       const to = trail[index];
@@ -414,20 +421,29 @@ window.JiqiGlobe = (function () {
 
     context.clearRect(0, 0, globe.width, globe.height);
     drawGlow(centerX, centerY);
+    // A quiet ocean sphere anchors the land silhouette without obscuring dots.
+    const ocean = context.createRadialGradient(centerX - scale * .3, centerY - scale * .35, scale * .1, centerX, centerY, scale * 1.05);
+    ocean.addColorStop(0, isLight() ? "rgba(75,145,210,.035)" : "rgba(12,55,78,.12)");
+    ocean.addColorStop(.92, isLight() ? "rgba(30,110,185,.045)" : "rgba(10,48,66,.24)");
+    ocean.addColorStop(1, "rgba(40,130,180,0)");
+    context.fillStyle = ocean;
+    context.beginPath();
+    context.arc(centerX, centerY, scale * 1.05, 0, TAU);
+    context.fill();
     drawGrid(cosYaw, sinYaw, cosPitch, sinPitch, centerX, centerY, scale);
 
     for (let index = 0; index < globe.particles.length; index += 1) {
       const particle = globe.particles[index];
       const wave = Math.sin(time * particle.twinkle + particle.phase);
       // 轻微径向流动，与明暗呼吸共用同一个波形，避免额外三角函数开销
-      const breathe = 1 + (reducedMotion ? 0 : wave * 0.016);
+      const breathe = 1;
       const point = project(particle.x * breathe, particle.y * breathe, particle.z * breathe, cosYaw, sinYaw, cosPitch, sinPitch, centerX, centerY, scale);
       globe.projX[index] = point.x;
       globe.projY[index] = point.y;
       globe.projD[index] = point.depth;
       const depthRatio = Math.max(0, Math.min(1, (point.depth + 1.05) / 2.1));
-      const depthAlpha = 0.07 + 0.93 * Math.pow(depthRatio, 1.7);
-      const twinkle = reducedMotion ? 1 : 0.72 + 0.28 * wave;
+      const depthAlpha = point.depth < 0 ? 0.025 : 0.2 + 0.8 * Math.pow(depthRatio, 1.3);
+      const twinkle = reducedMotion ? 1 : 0.88 + 0.12 * wave;
       let size = particle.size * (0.68 + point.perspective * 0.38);
       if (particle.node) {
         const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(time * 0.9 + particle.phase);
@@ -448,13 +464,13 @@ window.JiqiGlobe = (function () {
       pushPoint(floater.color, floater.alpha * twinkle * 0.85, point, Math.max(0.5, floater.size * (0.8 + point.perspective * 0.35)));
     }
 
-    context.globalCompositeOperation = "lighter";
+    context.globalCompositeOperation = blendMode();
     for (let color = 0; color < buckets.length; color += 1) {
       for (let level = 0; level < ALPHA_LEVELS; level += 1) {
         const points = buckets[color][level];
         if (!points.length) continue;
         context.globalAlpha = (level + 0.6) / ALPHA_LEVELS;
-        context.fillStyle = COLOR_STYLES[color];
+        context.fillStyle = pointColor(color);
         context.beginPath();
         for (let index = 0; index < points.length; index += 3) {
           const radius = points[index + 2];
