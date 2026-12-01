@@ -12,6 +12,7 @@ from PIL import Image
 from torch.optim import Adam
 
 import splitter
+import deviceinfo
 from app import atomic_write_json, choose_resume_checkpoint, json_safe, load_augmentation, snapshot_training
 from augmentation import DEFAULT_AUGMENTATION, apply_augmentation, validate_augmentation
 from dataset import LyftSegDataset
@@ -176,6 +177,62 @@ class AugmentationTests(unittest.TestCase):
                 self.assertEqual(config["augmentation"], self.config)
                 self.assertEqual(json.loads((run_dir / "augmentation.json").read_text(encoding="utf-8")), self.config)
                 self.assertTrue((run_dir / "split_snapshot.csv").is_file())
+
+
+class DeviceInfoTests(unittest.TestCase):
+    def setUp(self):
+        deviceinfo.clear_cache()
+
+    def tearDown(self):
+        deviceinfo.clear_cache()
+
+    def test_format_bytes_and_invalid_values(self):
+        self.assertEqual(deviceinfo.format_bytes(1024 ** 3), "1.0 GB")
+        self.assertEqual(deviceinfo.format_bytes(16 * 1024 ** 3), "16.0 GB")
+        self.assertEqual(deviceinfo.format_bytes(512), "512 B")
+        for value in (None, True, -1, 0, "8"):
+            self.assertIsNone(deviceinfo.format_bytes(value))
+
+    @patch("deviceinfo._collect_windows", return_value=None)
+    @patch("deviceinfo._collect_nvidia_gpu", return_value=None)
+    def test_missing_cim_and_gpu_degrade_without_error(self, *_):
+        info = deviceinfo.collect_device_info({"torch_version": "x", "cuda_available": False})
+        self.assertIsNone(info["gpu"]["name"])
+        self.assertIsNone(info["gpu"]["display"])
+        self.assertIsNone(info["memory"]["display"])
+        self.assertIn("GPU", info["unavailable"])
+        self.assertIn("物理内存", info["unavailable"])
+        self.assertFalse(info["runtime"]["cuda_available"])
+        json.dumps(info)
+
+    @patch("deviceinfo._collect_windows")
+    def test_partial_fields_report_unavailable(self, windows):
+        windows.return_value = {"manufacturer": "ACME", "cpu_model": "Test CPU", "logical_threads": 8}
+        with patch("deviceinfo._collect_nvidia_gpu", return_value=None):
+            info = deviceinfo.collect_device_info(force=True)
+        self.assertEqual(info["machine"]["manufacturer"], "ACME")
+        self.assertIsNone(info["machine"]["model"])
+        self.assertEqual(info["cpu"]["model"], "Test CPU")
+        self.assertIsNone(info["memory"]["display"])
+        self.assertIn("物理内存", info["unavailable"])
+        self.assertIn("操作系统", info["unavailable"])
+
+    @patch("deviceinfo._collect")
+    def test_cache_reuses_result_and_force_refreshes(self, collect):
+        collect.return_value = {"source": "cim", "unavailable": []}
+        first = deviceinfo.collect_device_info()
+        second = deviceinfo.collect_device_info()
+        third = deviceinfo.collect_device_info(force=True)
+        self.assertFalse(first["cached"])
+        self.assertTrue(second["cached"])
+        self.assertFalse(third["cached"])
+        self.assertEqual(collect.call_count, 2)
+        self.assertEqual(deviceinfo.CACHE_TTL_SECONDS, 30)
+
+    def test_windows_script_excludes_private_fields(self):
+        script = deviceinfo._WINDOWS_SCRIPT.lower()
+        for forbidden in ("serialnumber", "username", "csname", "hostname", "macaddress"):
+            self.assertNotIn(forbidden, script)
 
 
 class ResumeCheckpointTests(unittest.TestCase):

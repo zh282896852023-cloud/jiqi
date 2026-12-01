@@ -18,9 +18,10 @@ import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import splitter
+import deviceinfo
 from augmentation import augmentation_enabled, augmentation_summary, validate_augmentation
 
 ROOT = Path(__file__).resolve().parent
@@ -603,6 +604,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response(splitter.current_info())
             elif path == "/api/augmentation":
                 self.json_response(augmentation_state())
+            elif path == "/api/device":
+                query = parse_qs(urlsplit(self.path).query)
+                force = str(query.get("force", ["0"])[0]).lower() in {"1", "true", "yes"}
+                self.json_response(self.server.device(force))
             elif path == "/api/models":
                 self.json_response({"models": self.server.registry.list()})
             elif path == "/api/tasks":
@@ -1119,6 +1124,8 @@ def main():
         }
 
     server.overview = overview
+    # 设备信息独立采集与缓存，不触碰已加载的权重或模型实例。
+    server.device = lambda force=False: deviceinfo.collect_device_info(runtime, force=force)
     actual_port = server.server_address[1]
     atomic_write_json(RUNTIME_PATH, {
         "url": f"http://127.0.0.1:{actual_port}",

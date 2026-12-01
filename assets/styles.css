@@ -669,3 +669,18 @@ input, select { transition: border-color .18s, box-shadow .18s, background .18s;
   }
   .metric-card:hover, .triptych-card:hover, .arch-card:hover { transform: none; }
 }
+
+/* ---------------- 计算设备 ---------------- */
+.device-card { padding: 24px; margin-bottom: 22px; }
+.device-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.device-refresh { min-height: 32px; padding: 6px 11px; font-size: 11px; }
+.device-grid { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.device-panel { padding: 16px; background: rgba(9, 20, 36, .5); border: 1px solid var(--line); border-radius: 10px; }
+.device-panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.device-panel header strong { color: var(--ink); font-size: 13px; }
+.device-panel header .muted { font-size: 10px; white-space: nowrap; }
+.device-hint { margin: 6px 0 10px; color: var(--subtle); font-size: 10px; line-height: 1.6; }
+.device-panel .fact-list dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-privacy { margin: 14px 0 0; display: flex; align-items: center; gap: 7px; color: var(--subtle); font-size: 10px; }
+.device-privacy svg { width: 13px; height: 13px; }
+@media (max-width: 900px) { .device-grid { grid-template-columns: 1fr; } }

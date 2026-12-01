@@ -184,7 +184,7 @@
           <article class="metric-card accent-blue"><div class="metric-label">训练样本 <span>TRAIN</span></div><div class="metric-value" id="train-count">—</div><div class="metric-note">用于参数更新</div></article>
           <article class="metric-card accent-cyan"><div class="metric-label">验证样本 <span>VAL</span></div><div class="metric-value" id="val-count">—</div><div class="metric-note">选择最佳验证损失</div></article>
           <article class="metric-card accent-violet"><div class="metric-label">测试样本 <span>TEST</span></div><div class="metric-value" id="test-count">—</div><div class="metric-note">最终独立评估</div></article>
-          <article class="metric-card device-metric"><div class="metric-label">计算设备 <span>DEVICE</span></div><div class="device-value" id="gpu-name">检测中</div><div class="metric-note" id="cuda-note">正在查询 CUDA</div></article>
+          <article class="metric-card device-metric"><div class="metric-label">当前浏览器设备 <span>CLIENT</span></div><div class="device-value" id="client-device-name">检测中</div><div class="metric-note" id="client-device-note">正在读取浏览器信息</div></article>
         </div>
         <div class="overview-columns">
           <article class="card dataset-card">
@@ -209,6 +209,43 @@
             <div class="readonly-note"><svg><use href="#i-shield"/></svg><span>既有 best_unet.pth 不会被训练覆盖；新权重保存在独立任务目录。</span></div>
           </article>
         </div>
+
+        <article class="card device-card">
+          <div class="card-heading">
+            <div><span class="section-kicker">DEVICE</span><h2>计算设备</h2></div>
+            <div class="device-actions">
+              <button class="button secondary device-refresh" id="device-refresh-client"><svg><use href="#i-refresh"/></svg>重新检测浏览器</button>
+              <button class="button secondary device-refresh" id="device-refresh-backend"><svg><use href="#i-refresh"/></svg>重新检测后端</button>
+            </div>
+          </div>
+          <div class="device-grid">
+            <section class="device-panel">
+              <header><strong>当前浏览器设备</strong><span class="muted" id="client-detected">—</span></header>
+              <p class="device-hint">由浏览器 API 采集，仅代表当前访问设备；隐私设置可能屏蔽部分字段。</p>
+              <dl class="fact-list compact">
+                <div><dt>系统 / 浏览器</dt><dd id="client-platform">—</dd></div>
+                <div><dt>逻辑线程</dt><dd id="client-threads">—</dd></div>
+                <div><dt>可用内存约值</dt><dd id="client-memory">—</dd></div>
+                <div><dt>WebGL 渲染器</dt><dd id="client-webgl">—</dd></div>
+                <div><dt>WebGPU 适配器</dt><dd id="client-webgpu">—</dd></div>
+              </dl>
+            </section>
+            <section class="device-panel">
+              <header><strong>训练计算设备（后端）</strong><span class="muted" id="backend-detected">—</span></header>
+              <p class="device-hint">由本机服务读取；训练任务实际运行在此设备。</p>
+              <dl class="fact-list compact">
+                <div><dt>制造商 / 型号</dt><dd id="backend-machine">—</dd></div>
+                <div><dt>CPU</dt><dd id="backend-cpu">—</dd></div>
+                <div><dt>核心 / 线程</dt><dd id="backend-cores">—</dd></div>
+                <div><dt>物理内存</dt><dd id="backend-memory">—</dd></div>
+                <div><dt>操作系统</dt><dd id="backend-os">—</dd></div>
+                <div><dt>GPU</dt><dd id="backend-gpu">—</dd></div>
+                <div><dt>CUDA / PyTorch</dt><dd id="backend-runtime">—</dd></div>
+              </dl>
+            </section>
+          </div>
+          <p class="device-privacy"><svg><use href="#i-shield"/></svg>不采集序列号、用户名与主机名；浏览器无法读取整机或 CPU 精确型号。</p>
+        </article>
 
         <article class="card split-card">
           <div class="card-heading"><div><span class="section-kicker">SPLIT CONTROL</span><h2>数据集划分</h2></div><span class="badge neutral" id="split-meta-badge">当前划分</span></div>

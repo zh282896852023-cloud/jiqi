@@ -141,3 +141,5 @@ html[data-theme="light"] :is(.capability-item,.capabilities,.home-footer,.about-
 html[data-theme="light"] .site-brand .brand-mark { color: #fff; }
 html[data-theme="light"] .result-context strong { color: inherit; }
 @media (max-width: 960px) { html[data-theme="light"] .site-nav { background: #f9fcff; border-color: var(--line); } }
+html[data-theme="light"] .device-panel { background: #f7fafd; border-color: var(--line); }
+html[data-theme="light"] .device-panel header strong { color: var(--ink); }

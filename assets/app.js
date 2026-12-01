@@ -183,9 +183,6 @@ function renderOverview(data) {
   $("#split-sha").textContent = sha256 ? `${sha256.slice(0, 24)}…` : "—";
   $("#split-sha").title = sha256 || "";
   const runtime = data.runtime;
-  $("#gpu-name").textContent = runtime.cuda_available ? runtime.gpu_name : "CPU 可用";
-  $("#gpu-name").title = runtime.gpu_name || "未检测到 CUDA GPU";
-  $("#cuda-note").textContent = runtime.runtime_error || (runtime.cuda_available ? "CUDA 可用 · GPU 优先" : "CUDA 不可用 · 使用 CPU");
   $("#torch-version").textContent = runtime.torch_version || "读取失败";
   $("#torchvision-version").textContent = runtime.torchvision_version || "—";
   $("#cuda-version").textContent = runtime.cuda_version || "—";
@@ -207,6 +204,131 @@ function renderOverview(data) {
     $("#about-total").textContent = numberFormat.format(total);
     $("#about-classes").textContent = classes;
     $("#about-resolution").textContent = resolution;
+  }
+}
+
+/* ---------------- 计算设备 ---------------- */
+const CLIENT_MISSING = "浏览器未提供";
+
+function browserOsName() {
+  const ua = navigator.userAgent;
+  if (/Windows NT 10/i.test(ua)) return "Windows 10/11";
+  if (/Windows NT 6\.3/i.test(ua)) return "Windows 8.1";
+  if (/Windows/i.test(ua)) return "Windows";
+  if (/Android/i.test(ua)) return "Android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS";
+  if (/Mac OS X/i.test(ua)) return "macOS";
+  if (/Linux/i.test(ua)) return "Linux";
+  return null;
+}
+
+function browserName() {
+  const brands = navigator.userAgentData?.brands || [];
+  const known = brands.find(item => !/Not.?A.?Brand|Chromium/i.test(item.brand));
+  if (known) {
+    const match = navigator.userAgent.match(new RegExp(known.brand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/(\\d+)"));
+    return match ? `${known.brand} ${match[1]}` : known.brand;
+  }
+  const ua = navigator.userAgent;
+  const patterns = [[/Edg\/(\d+)/, "Edge"], [/Firefox\/(\d+)/, "Firefox"], [/Chrome\/(\d+)/, "Chrome"], [/Version\/(\d+).*Safari/, "Safari"]];
+  for (const [pattern, label] of patterns) {
+    const match = ua.match(pattern);
+    if (match) return `${label} ${match[1]}`;
+  }
+  return null;
+}
+
+function webglRendererName() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+    if (!gl) return null;
+    const extension = gl.getExtension("WEBGL_debug_renderer_info");
+    const value = extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    return value ? String(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function webgpuAdapterName() {
+  try {
+    if (!navigator.gpu || typeof navigator.gpu.requestAdapter !== "function") return null;
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return null;
+    const info = adapter.info || {};
+    return [info.vendor, info.architecture, info.description || adapter.name].filter(Boolean).join(" · ") || "可用";
+  } catch {
+    return null;
+  }
+}
+
+async function detectClientDevice() {
+  const browser = browserName();
+  const system = browserOsName();
+  const label = [browser, system].filter(Boolean).join(" · ") || CLIENT_MISSING;
+  const threads = Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null;
+  const memory = Number.isFinite(navigator.deviceMemory) ? navigator.deviceMemory : null;
+  const renderer = webglRendererName();
+
+  $("#client-device-name").textContent = label;
+  $("#client-device-name").title = label;
+  $("#client-device-note").textContent = `逻辑线程 ${threads ?? "未提供"} · 内存约 ${memory ? `${memory} GB` : "未提供"}`;
+  $("#client-platform").textContent = label;
+  $("#client-threads").textContent = threads ? `${threads} 个` : CLIENT_MISSING;
+  $("#client-memory").textContent = memory ? `约 ${memory} GB` : `${CLIENT_MISSING}（隐私限制）`;
+  $("#client-webgl").textContent = renderer || `${CLIENT_MISSING}（可能被屏蔽）`;
+  $("#client-webgl").title = renderer || "";
+  $("#client-detected").textContent = `检测于 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
+  $("#client-webgpu").textContent = "检测中…";
+  const gpu = await webgpuAdapterName();
+  $("#client-webgpu").textContent = gpu || CLIENT_MISSING;
+  $("#client-webgpu").title = gpu || "";
+}
+
+function renderBackendDevice(data) {
+  const missing = "未提供";
+  const machine = [data.machine?.manufacturer, data.machine?.model].filter(Boolean).join(" ");
+  const cores = [
+    data.cpu?.physical_cores ? `${data.cpu.physical_cores} 物理核心` : null,
+    data.cpu?.logical_threads ? `${data.cpu.logical_threads} 逻辑线程` : null,
+  ].filter(Boolean).join(" / ");
+  const osLabel = [data.os?.name, data.os?.architecture].filter(Boolean).join(" · ");
+  const gpuLabel = data.gpu?.name
+    ? `${data.gpu.name}${data.gpu.display ? ` · ${data.gpu.display}` : ""}`
+    : missing;
+  const runtime = data.runtime || {};
+  const runtimeLabel = `CUDA ${runtime.cuda || missing} · PyTorch ${runtime.torch || missing}${runtime.cuda_available ? "" : "（CPU）"}`;
+  const values = {
+    "#backend-machine": machine || missing,
+    "#backend-cpu": data.cpu?.model || missing,
+    "#backend-cores": cores || missing,
+    "#backend-memory": data.memory?.display || missing,
+    "#backend-os": osLabel || missing,
+    "#backend-gpu": gpuLabel,
+    "#backend-runtime": runtimeLabel,
+  };
+  Object.entries(values).forEach(([selector, text]) => {
+    const node = $(selector);
+    if (!node) return;
+    node.textContent = text;
+    node.title = text;
+  });
+  $("#backend-detected").textContent = data.detected_at ? `检测于 ${formatDate(data.detected_at)}` : "—";
+}
+
+async function loadDevice(force = false) {
+  const button = $("#device-refresh-backend");
+  if (button) button.disabled = true;
+  try {
+    const data = await api(`/api/device${force ? "?force=1" : ""}`);
+    renderBackendDevice(data);
+    if (force) toast("已重新检测训练计算设备");
+  } catch (error) {
+    $("#backend-detected").textContent = "读取失败";
+    if (force) toast(error.message, "error");
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
@@ -1223,6 +1345,8 @@ function bindEvents() {
     number.addEventListener("change", event => { if (!event.target.value.trim()) setRatioValue(key, 1); });
   });
   $("#aug-save").addEventListener("click", saveAugmentation);
+  $("#device-refresh-client").addEventListener("click", () => detectClientDevice());
+  $("#device-refresh-backend").addEventListener("click", () => loadDevice(true));
   ["#aug-flip", "#aug-crop", "#aug-color", "#aug-erase"].forEach(selector => $(selector).addEventListener("change", markAugmentationDirty));
   $("#aug-rotation").addEventListener("input", event => setAugRotation(event.target.value));
   $("#aug-rotation-number").addEventListener("input", event => setAugRotation(event.target.value));
@@ -1263,7 +1387,7 @@ async function initialize() {
   updateCheckpointPlan();
   bindEvents();
   switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "home");
-  await Promise.all([loadOverview(), loadArchitectures(), loadModels(), loadTasks()]);
+  await Promise.all([loadOverview(), loadArchitectures(), loadModels(), loadTasks(), detectClientDevice(), loadDevice()]);
   setInterval(loadTasks, 1500);
 }
 
