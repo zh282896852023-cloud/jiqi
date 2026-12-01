@@ -10,6 +10,6 @@ setuptools==78.1.0
 sympy==1.14.0
 typing_extensions==4.16.0
 
-# Model runtime (CPU wheels installed from the official PyTorch index).
-torch==2.15.0
-torchvision==0.29.2
+# Model runtime (torch / torchvision) is installed by setup.ps1 from the official
+# PyTorch index so the CPU or CUDA build stays consistent (torch 2.14.1, torchvision 0.29.1).
+# Do not pin them here; a second pin would install a conflicting build and force a downgrade.
