@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="本地道路场景语义分割训练工作台：U-Net / DeepLabV3+ / FCN，训练、续训、评估与图片预测">
   <title>迹界 · 道路语义分割工作台</title>
+  <script src="/assets/theme.js"></script>
   <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/light.css">
 </head>
-<body>
+<body class="home-mode">
   <svg class="svg-defs" aria-hidden="true">
     <symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3 5 21M16 3l3 18M12 3v4m0 4v4m0 4v2"/></symbol>
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
@@ -22,46 +24,159 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 4v16M15 4v16"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/></symbol>
     <symbol id="i-split" viewBox="0 0 24 24"><path d="M4 4v16M20 4v16M12 7v3m0 4v3M4 12h5m6 0h5"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
   </svg>
 
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="brand-mark"><svg><use href="#i-road"/></svg></div>
-      <div><strong>迹界</strong><span>SEGMENTATION STUDIO</span></div>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <button type="button" class="site-brand" data-view="home" aria-label="迹界首页">
+        <span class="brand-mark"><img src="/assets/brand-logo.svg" alt="" width="50" height="44"></span>
+        <span class="brand-text"><strong>迹界</strong><small>SEGMENTATION STUDIO</small></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <button type="button" class="site-nav-item active" data-view="home" aria-current="page">首页</button>
+        <button type="button" class="site-nav-item" data-view="overview">数据集</button>
+        <button type="button" class="site-nav-item" data-view="architecture">模型配置</button>
+        <button type="button" class="site-nav-item" data-view="training">实验室</button>
+        <button type="button" class="site-nav-item" data-view="models">模型管理</button>
+        <button type="button" class="site-nav-item" data-view="evaluation">测试评估</button>
+        <button type="button" class="site-nav-item" data-view="predict">图片预测</button>
+        <button type="button" class="site-nav-item" data-view="about">关于</button>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="切换到浅色模式" aria-pressed="false">☀ 浅色</button>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="展开导航" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
     </div>
-    <div class="nav-caption">工作空间</div>
-    <nav class="navigation" aria-label="主导航">
-      <button class="nav-item active" data-view="overview"><svg><use href="#i-grid"/></svg><span>数据概览</span><kbd>01</kbd></button>
-      <button class="nav-item" data-view="architecture"><svg><use href="#i-layers"/></svg><span>模型配置</span><kbd>02</kbd></button>
-      <button class="nav-item" data-view="training"><svg><use href="#i-train"/></svg><span>训练配置 / 过程</span><kbd>03</kbd></button>
-      <button class="nav-item" data-view="models"><svg><use href="#i-model"/></svg><span>模型管理</span><kbd>04</kbd></button>
-      <button class="nav-item" data-view="evaluation"><svg><use href="#i-test"/></svg><span>测试评估</span><kbd>05</kbd></button>
-      <button class="nav-item" data-view="predict"><svg><use href="#i-image"/></svg><span>图片预测</span><kbd>06</kbd></button>
-    </nav>
-    <div class="sidebar-spacer"></div>
-    <div class="local-card">
-      <div class="local-title"><span class="pulse-dot"></span>本地计算</div>
-      <p>数据与权重不离开此设备</p>
-      <div class="local-address">127.0.0.1 · LOOPBACK</div>
-    </div>
-    <div class="sidebar-foot">U-NET · DEEPLABV3+ · FCN<br>13 类道路场景语义分割</div>
-  </aside>
+  </header>
 
-  <div class="workspace">
+  <section class="view home-view active" id="view-home">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="hero-eyebrow">ROAD VISION INTELLIGENCE</p>
+        <h1 class="hero-title">让道路场景，<br><span class="gradient-text">被机器看见。</span></h1>
+        <p class="hero-desc">面向自动驾驶场景的道路视觉语义分割实验平台，让机器理解道路、车辆、行人及城市环境。</p>
+        <div class="hero-actions">
+          <button type="button" class="button hero-primary" data-view="training"><svg><use href="#i-play"/></svg>进入实验室</button>
+          <button type="button" class="button hero-ghost" data-view="about">探索项目<svg><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="hero-stats">
+          <div><strong id="home-total">—</strong><span>图像 / 标签配对</span></div>
+          <div><strong id="home-classes">—</strong><span>道路语义类别</span></div>
+          <div><strong id="home-resolution">—</strong><span>输入分辨率</span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="globe-stage" id="globe-stage">
+          <canvas id="globe-canvas" role="img" aria-label="蓝青色粒子描绘真实大陆轮廓的三维地球，可拖动旋转"></canvas>
+          <span class="globe-hint">拖动旋转 · 移动跟随</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="capabilities" aria-labelledby="capabilities-title">
+      <div class="capabilities-head">
+        <span class="section-kicker">CAPABILITIES</span>
+        <h2 id="capabilities-title">从真实数据到独立评估的完整链路</h2>
+        <p>复用原训练项目的数据划分、网络结构与权重，在本地完成训练、预测与评估，每一步都可追溯。</p>
+      </div>
+      <div class="capability-grid">
+        <article class="capability-item">
+          <span>01</span>
+          <h3>道路场景语义分割</h3>
+          <p>使用 Lyft-Udacity 真实道路图像与 13 类标签映射，覆盖道路、车辆、行人和城市环境。</p>
+        </article>
+        <article class="capability-item">
+          <span>02</span>
+          <h3>U-Net 模型训练</h3>
+          <p>沿用原 U-Net、CrossEntropyLoss 与 Adam，后台执行并实时回传阶段、批次和损失。</p>
+        </article>
+        <article class="capability-item">
+          <span>03</span>
+          <h3>模型预测可视化</h3>
+          <p>对真实测试样本输出 RGB、Ground Truth 与模型预测三联图，直接对照分割差异。</p>
+        </article>
+        <article class="capability-item">
+          <span>04</span>
+          <h3>测试集评估</h3>
+          <p>在独立 test split 上统计 Pixel Accuracy、mIoU 与每类 IoU，结果随权重保存。</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="home-footer">
+      <span>迹界 · SEGMENTATION STUDIO</span>
+      <span class="footer-note"><i class="status-dot idle"></i>本地计算 · 数据与权重不离开此设备 · 127.0.0.1</span>
+    </footer>
+  </section>
+
+  <section class="view about-view" id="view-about">
+    <div class="about-inner">
+      <span class="section-kicker">ABOUT JIJIE</span>
+      <h1>迹界<br><span class="gradient-text">道路视觉语义分割实验室</span></h1>
+      <p class="about-lead">迹界（SEGMENTATION STUDIO）是一个面向自动驾驶道路场景的本地实验平台。它复用原训练项目的数据划分与 U-Net 实现，把训练、权重管理、预测可视化与测试评估放在同一个工作台里，所有计算都发生在本机。</p>
+      <div class="about-sections">
+        <section class="about-section">
+          <span class="about-index">01 / 背景</span>
+          <div>
+            <h2>项目背景</h2>
+            <p>自动驾驶系统需要逐像素理解道路环境：哪里是可行驶的道路，哪里是车辆、行人与建筑。语义分割把图像中的每个像素归入预定义类别，是感知链路中的基础任务。</p>
+            <p>迹界把 Lyft-Udacity 真实道路数据与 U-Net 训练流程收拢到本地工作台，让数据划分、训练过程与评估结果都能在同一台设备上复现和追溯。</p>
+          </div>
+        </section>
+        <section class="about-section">
+          <span class="about-index">02 / 目标</span>
+          <div>
+            <h2>研究目标</h2>
+            <p>在 13 类道路语义体系下复现 U-Net 的训练与推理流程，观察模型在训练集与独立测试集上的表现差异，并为每一次实验保留可对照的权重、日志与指标。</p>
+            <div class="about-tags"><span>像素级分类</span><span>训练过程可追溯</span><span>独立测试集评估</span><span>本地计算</span></div>
+          </div>
+        </section>
+        <section class="about-section">
+          <span class="about-index">03 / 路线</span>
+          <div>
+            <h2>技术路线</h2>
+            <p>沿用原项目的 U-Net 编码器—解码器结构与跳跃连接，使用 CrossEntropyLoss 与 Adam 优化；后台任务实时回传阶段、批次与损失，并按验证损失保存最佳权重。</p>
+            <div class="about-flow">
+              <span>数据划分读取</span><i>→</i><span>512 × 384 RGB 输入</span><i>→</i><span>U-Net 训练</span><i>→</i><span>最佳权重保存</span><i>→</i><span>测试集评估</span><i>→</i><span>三联图对照</span>
+            </div>
+          </div>
+        </section>
+        <section class="about-section">
+          <span class="about-index">04 / 模型</span>
+          <div>
+            <h2>模型介绍</h2>
+            <p>U-Net 通过下采样提取道路场景特征，再经上采样与跳跃连接恢复空间分辨率，最终输出与输入同尺寸的 13 类语义概率图。评估时取每个像素概率最大的类别生成预测掩膜，并与 Ground Truth 使用同一套 CARLA 色彩映射对照。</p>
+            <div class="about-tags"><span>U-Net</span><span>CrossEntropyLoss</span><span>Adam</span><span>13 类输出</span><span>CUDA / CPU</span></div>
+          </div>
+        </section>
+      </div>
+      <div class="about-facts">
+        <div><span>DATASET</span><strong>Lyft-Udacity</strong><small><b id="about-total">—</b> 对图像与标签</small></div>
+        <div><span>CLASSES</span><strong><b id="about-classes">—</b> 类语义</strong><small>CARLA 色彩映射</small></div>
+        <div><span>INPUT</span><strong id="about-resolution">—</strong><small>RGB 输入尺寸</small></div>
+        <div><span>RUNTIME</span><strong>Local</strong><small>仅监听 127.0.0.1</small></div>
+      </div>
+      <div class="about-actions">
+        <button type="button" class="button hero-primary" data-view="training"><svg><use href="#i-play"/></svg>进入实验室</button>
+        <button type="button" class="button hero-ghost" data-view="home"><svg><use href="#i-arrow"/></svg>返回首页</button>
+      </div>
+      <p class="about-note">数据、权重与评估结果均保存在项目目录内，不会上传到外部服务。页面与交互位于 index.html 与 assets/，训练与评估逻辑在 runner.py。</p>
+    </div>
+  </section>
+
+  <div class="workspace" id="workspace">
     <header class="topbar">
-      <button class="icon-button menu-button" id="menu-button" aria-label="展开导航"><svg><use href="#i-menu"/></svg></button>
-      <div class="breadcrumb"><span>道路视觉实验室</span><b>/</b><strong id="breadcrumb-current">数据概览</strong></div>
+      <div class="breadcrumb"><span>道路视觉实验室</span><b>/</b><strong id="breadcrumb-current">数据集</strong></div>
       <div class="topbar-status" id="global-status"><span class="status-dot idle"></span><span>无运行任务</span></div>
     </header>
 
     <main class="main-content">
       <!-- ================= 数据概览 ================= -->
-      <section class="view active" id="view-overview" aria-labelledby="overview-title">
-        <div class="page-heading">
+      <section class="view" id="view-overview" aria-labelledby="overview-title">
+        <div class="page-heading reveal">
           <div><div class="eyebrow">DATASET & RUNTIME</div><h1 id="overview-title">从真实道路数据开始</h1><p>读取工作区真实划分、运行环境与权重；所有统计可在本机追溯。</p></div>
           <button class="button secondary" id="overview-refresh"><svg><use href="#i-refresh"/></svg>刷新状态</button>
         </div>
@@ -162,7 +277,7 @@
           <div class="card-heading"><div><span class="section-kicker">SELECTED</span><h2 id="arch-detail-title">选择一种架构</h2></div><span class="badge info" id="arch-detail-badge">—</span></div>
           <p id="arch-detail-desc" class="arch-detail-desc">点击上方卡片查看结构摘要。</p>
           <ul class="arch-summary" id="arch-summary"></ul>
-          <div class="arch-foot"><span id="arch-source">—</span><button class="button primary" id="arch-use"><svg><use href="#i-train"/></svg>用于新训练</button></div>
+          <div class="arch-foot"><span id="arch-source">—</span><button class="button primary" id="arch-use" disabled><svg><use href="#i-train"/></svg>用于新训练</button></div>
         </article>
       </section>
 
@@ -235,6 +350,7 @@
               <div class="checkpoint-saves" id="checkpoint-saves" hidden><strong>实际保存成功</strong><div id="checkpoint-save-list"></div></div>
               <div class="chart-heading"><h3>逐轮损失与学习率</h3><div><span class="chart-key train-key">Train loss</span><span class="chart-key val-key">Val loss</span><span class="chart-key lr-key">LR</span></div></div>
               <svg class="loss-chart" id="loss-chart" viewBox="0 0 640 250" role="img" aria-label="训练与验证损失曲线"></svg>
+              <svg class="lr-chart" id="lr-chart" viewBox="0 0 640 70" role="img" aria-label="每轮学习率曲线"></svg>
               <div class="epoch-strip" id="epoch-strip"></div>
               <div class="result-banner" id="train-result" hidden></div>
               <div class="resume-panel" id="resume-panel" hidden>
@@ -352,6 +468,8 @@
     </main>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <script src="/assets/earth-points.js" defer></script>
+  <script src="/assets/globe.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </body>
 </html>

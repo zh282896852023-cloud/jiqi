@@ -9,3 +9,7 @@ Pillow==13.0.0
 setuptools==78.1.0
 sympy==1.14.0
 typing_extensions==4.16.0
+
+# Model runtime (CPU wheels installed from the official PyTorch index).
+torch==2.15.0
+torchvision==0.29.2

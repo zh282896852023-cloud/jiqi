@@ -136,13 +136,19 @@ info = {
 from models.factory import describe_architectures
 info['architectures'] = describe_architectures()
 if checkpoint.is_file():
-    data = torch.load(checkpoint, map_location='cpu', weights_only=False)
-    info['checkpoint'] = {
-        'epoch': data.get('epoch'),
-        'val_loss': data.get('val_loss'),
-        'architecture': data.get('architecture') or 'unet',
-        'has_model_state_dict': 'model_state_dict' in data,
-    }
+    try:
+        with checkpoint.open('rb') as handle:
+            if handle.read(80).startswith(b'version https://git-lfs.github.com/spec/v1'):
+                raise ValueError('Git LFS pointer: actual checkpoint weights have not been downloaded')
+        data = torch.load(checkpoint, map_location='cpu', weights_only=False)
+        info['checkpoint'] = {
+            'epoch': data.get('epoch'),
+            'val_loss': data.get('val_loss'),
+            'architecture': data.get('architecture') or 'unet',
+            'has_model_state_dict': 'model_state_dict' in data,
+        }
+    except Exception as exc:
+        info['checkpoint_error'] = str(exc)
 print('__INFO__' + json.dumps(info))
 """
     env = os.environ.copy()
@@ -271,7 +277,7 @@ class ModelRegistry:
             "source": "工作区 checkpoints 目录 · 只读",
             "quick": False,
             "formal": True,
-            "available": DEFAULT_CHECKPOINT.is_file(),
+            "available": DEFAULT_CHECKPOINT.is_file() and not self.runtime.get("checkpoint_error"),
             "architecture": "unet",
             "architecture_name": "U-Net",
             "best_epoch": checkpoint.get("epoch"),
@@ -1104,7 +1110,7 @@ def main():
                 "checkpoint": str(DEFAULT_CHECKPOINT),
                 "runs": str(RUNS_DIR),
             },
-            "original_model_available": DEFAULT_CHECKPOINT.is_file(),
+            "original_model_available": DEFAULT_CHECKPOINT.is_file() and not runtime.get("checkpoint_error"),
             "num_classes": 13,
             "image_size": [512, 384],
             "architectures": architectures,

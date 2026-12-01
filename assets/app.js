@@ -5,9 +5,10 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const numberFormat = new Intl.NumberFormat("zh-CN");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const viewNames = {
-  overview: "数据概览", architecture: "模型配置", training: "训练配置 / 过程",
-  models: "模型管理", evaluation: "测试评估", predict: "图片预测",
+  home: "首页", overview: "数据集", architecture: "模型配置", training: "实验室",
+  models: "模型管理", evaluation: "测试评估", predict: "图片预测", about: "关于",
 };
+const appViews = new Set(["overview", "architecture", "training", "models", "evaluation", "predict"]);
 const classInfo = [
   ["未标注", "#000000"], ["建筑", "#464646"], ["栅栏", "#be9999"], ["其他", "#faaaa0"],
   ["行人", "#dc143c"], ["杆", "#999999"], ["道路标线", "#9dea32"], ["道路", "#804080"],
@@ -122,13 +123,27 @@ function switchView(name) {
       view.classList.add("view-enter");
     }
   });
-  $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
+  $$(".site-nav-item").forEach(item => {
+    const active = item.dataset.view === name;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  const isApp = appViews.has(name);
+  document.body.classList.toggle("app-mode", isApp);
+  document.body.classList.toggle("home-mode", !isApp);
   $("#breadcrumb-current").textContent = viewNames[name];
-  $("#sidebar").classList.remove("open");
+  closeNav();
   history.replaceState(null, "", `#${name}`);
   if (name === "models") loadModels();
   if (name === "predict") loadPredictions();
+  if (window.JiqiGlobe) window.JiqiGlobe.setActive(name === "home");
   window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+}
+
+function closeNav() {
+  $("#site-nav").classList.remove("open");
+  $("#nav-toggle").setAttribute("aria-expanded", "false");
 }
 
 function renderPalette() {
@@ -147,10 +162,6 @@ async function loadOverview(showMessage = false) {
   try {
     const data = await api("/api/overview");
     state.overview = data;
-    if (!state.architectures.length && data.architectures) {
-      state.architectures = data.architectures;
-      renderArchitectures();
-    }
     renderOverview(data);
     renderAugmentation(data.augmentation);
     if (showMessage) toast("已重新读取数据与环境状态");
@@ -186,6 +197,17 @@ function renderOverview(data) {
   const totalCount = data.split?.total || total;
   $("#split-total").textContent = numberFormat.format(totalCount);
   updateExpectedCounts();
+  const homeTotal = $("#home-total");
+  if (homeTotal) {
+    const classes = data.num_classes ?? "—";
+    const resolution = Array.isArray(data.image_size) ? `${data.image_size[0]} × ${data.image_size[1]}` : "—";
+    homeTotal.textContent = numberFormat.format(total);
+    $("#home-classes").textContent = classes;
+    $("#home-resolution").textContent = resolution;
+    $("#about-total").textContent = numberFormat.format(total);
+    $("#about-classes").textContent = classes;
+    $("#about-resolution").textContent = resolution;
+  }
 }
 
 function renderAugmentation(data) {
@@ -372,6 +394,25 @@ async function executeSplit() {
 }
 
 /* ---------------- 架构 ---------------- */
+async function loadArchitectures() {
+  const grid = $("#arch-grid");
+  $("#arch-use").disabled = true;
+  grid.innerHTML = '<div class="card empty-state" role="status">正在读取架构信息……</div>';
+  try {
+    const data = await api("/api/architectures");
+    if (!Array.isArray(data.architectures) || !data.architectures.length) {
+      throw new Error("后端未返回模型架构，请确认新版服务已启动");
+    }
+    state.architectures = data.architectures;
+    renderArchitectures();
+    $("#arch-use").disabled = false;
+  } catch (error) {
+    state.architectures = [];
+    $("#architecture-selected").textContent = "读取失败";
+    grid.innerHTML = `<div class="card empty-state" role="alert"><h3>模型配置读取失败</h3><p>${escapeHtml(error.message)}</p><p>请确认当前端口运行的是新版后端，且模型依赖已安装。</p><button type="button" class="button secondary" data-retry-architectures>重新读取 / 重试</button></div>`;
+  }
+}
+
 function selectedArchitecture() {
   return state.architecture || state.architectures.find(item => item.default)?.id || "unet";
 }
@@ -1158,8 +1199,11 @@ async function loadTasks() {
 
 /* ---------------- 事件 ---------------- */
 function bindEvents() {
-  $$(".nav-item").forEach(item => item.addEventListener("click", () => switchView(item.dataset.view)));
-  $("#menu-button").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+  $$("[data-view]").forEach(item => item.addEventListener("click", () => switchView(item.dataset.view)));
+  $("#nav-toggle").addEventListener("click", () => {
+    const opened = $("#site-nav").classList.toggle("open");
+    $("#nav-toggle").setAttribute("aria-expanded", String(opened));
+  });
   $("#overview-refresh").addEventListener("click", () => loadOverview(true));
   $("#models-refresh").addEventListener("click", loadModels);
   $("#train-quick").addEventListener("change", event => { $("#train-limits").hidden = !event.target.checked; });
@@ -1184,6 +1228,7 @@ function bindEvents() {
   $("#aug-rotation-number").addEventListener("input", event => setAugRotation(event.target.value));
   $("#split-execute").addEventListener("click", executeSplit);
   $("#arch-grid").addEventListener("click", event => {
+    if (event.target.closest("[data-retry-architectures]")) { loadArchitectures(); return; }
     const card = event.target.closest(".arch-card");
     if (card) selectArchitecture(card.dataset.arch);
   });
@@ -1217,8 +1262,8 @@ async function initialize() {
   renderSchedulerFields();
   updateCheckpointPlan();
   bindEvents();
-  switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "overview");
-  await Promise.all([loadOverview(), loadModels(), loadTasks()]);
+  switchView(location.hash.slice(1) in viewNames ? location.hash.slice(1) : "home");
+  await Promise.all([loadOverview(), loadArchitectures(), loadModels(), loadTasks()]);
   setInterval(loadTasks, 1500);
 }
 
