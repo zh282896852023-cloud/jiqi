@@ -160,7 +160,7 @@ print('__INFO__' + json.dumps(info))
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=90,
+            timeout=180,
             env=env,
             cwd=str(ROOT),
         )

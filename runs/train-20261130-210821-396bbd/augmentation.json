@@ -1,0 +1,11 @@
+{
+  "horizontal_flip": false,
+  "random_crop": false,
+  "color_jitter": false,
+  "random_erasing": false,
+  "rotation_degrees": 0.0,
+  "flip_prob": 0.5,
+  "crop_scale_min": 0.6,
+  "color_strength": 0.2,
+  "erase_prob": 0.25
+}

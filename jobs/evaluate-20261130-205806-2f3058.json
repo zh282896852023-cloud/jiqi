@@ -1,0 +1,67 @@
+{
+  "id": "evaluate-20261130-205806-2f3058",
+  "kind": "evaluate",
+  "title": "测试评估",
+  "status": "failed",
+  "stage": "执行失败",
+  "phase": null,
+  "created_at": "2026-11-30T20:58:06+08:00",
+  "started_at": "2026-11-30T20:58:06+08:00",
+  "finished_at": "2026-11-30T20:58:18+08:00",
+  "progress": 0,
+  "checkpoints": [],
+  "epoch": 0,
+  "epochs": 0,
+  "batch": 0,
+  "batches": 0,
+  "pause_requested": false,
+  "history": [],
+  "logs": [
+    {
+      "time": "2026-11-30T20:58:17+08:00",
+      "level": "info",
+      "message": "���� evaluate-20261130-205806-2f3058 ������������Ŀ¼��D:\\jiqi\\runs\\evaluate-20261130-205806-2f3058"
+    },
+    {
+      "time": "2026-11-30T20:58:17+08:00",
+      "level": "info",
+      "message": "�����豸��CPU �� PyTorch 2.15.0+cpu"
+    },
+    {
+      "time": "2026-11-30T20:58:17+08:00",
+      "level": "info",
+      "message": "����Ȩ�أ�������֤ �� train-20261130-093410-5a3c42 �� D:\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth"
+    },
+    {
+      "time": "2026-11-30T20:58:17+08:00",
+      "level": "error",
+      "message": "UnpicklingError: invalid load key, 'v'."
+    }
+  ],
+  "result": null,
+  "error": "UnpicklingError: invalid load key, 'v'.",
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\jiqi\\runner.py\", line 888, in main\n    evaluate(request, run_dir)\n  File \"D:\\jiqi\\runner.py\", line 701, in evaluate\n    model, checkpoint, architecture = load_checkpoint_model(\n                                      ^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\runner.py\", line 684, in load_checkpoint_model\n    checkpoint = torch.load(path, map_location=\"cpu\", weights_only=False)\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\torch\\serialization.py\", line 1642, in load\n    return _legacy_load(\n           ^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\torch\\serialization.py\", line 1909, in _legacy_load\n    magic_number = pickle_module.load(f, **pickle_load_args)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_pickle.UnpicklingError: invalid load key, 'v'.\n",
+  "architecture": "unet",
+  "config": {
+    "model_id": "train-20261130-093410-5a3c42",
+    "model_name": "快速验证 · train-20261130-093410-5a3c42",
+    "model_path": "D:\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth",
+    "architecture": "unet",
+    "expected_architecture": "unet",
+    "device": "auto",
+    "mode": "quick",
+    "sample_limit": 4,
+    "batch_size": 2,
+    "split": {
+      "sha256": "61ac4267b9a41d278f0c334bb68055174249af37c10466658596b08281c7b8a9",
+      "counts": {
+        "train": 3000,
+        "val": 1000,
+        "test": 1000
+      },
+      "total": 5000,
+      "source": "datasets/split.csv"
+    },
+    "split_csv": "D:\\jiqi\\runs\\evaluate-20261130-205806-2f3058\\split_snapshot.csv"
+  }
+}

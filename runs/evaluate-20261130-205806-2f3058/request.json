@@ -1,0 +1,26 @@
+{
+  "task_id": "evaluate-20261130-205806-2f3058",
+  "kind": "evaluate",
+  "config": {
+    "model_id": "train-20261130-093410-5a3c42",
+    "model_name": "快速验证 · train-20261130-093410-5a3c42",
+    "model_path": "D:\\jiqi\\runs\\train-20261130-093410-5a3c42\\best_unet.pth",
+    "architecture": "unet",
+    "expected_architecture": "unet",
+    "device": "auto",
+    "mode": "quick",
+    "sample_limit": 4,
+    "batch_size": 2,
+    "split": {
+      "sha256": "61ac4267b9a41d278f0c334bb68055174249af37c10466658596b08281c7b8a9",
+      "counts": {
+        "train": 3000,
+        "val": 1000,
+        "test": 1000
+      },
+      "total": 5000,
+      "source": "datasets/split.csv"
+    },
+    "split_csv": "D:\\jiqi\\runs\\evaluate-20261130-205806-2f3058\\split_snapshot.csv"
+  }
+}

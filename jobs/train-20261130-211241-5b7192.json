@@ -1,0 +1,122 @@
+{
+  "id": "train-20261130-211241-5b7192",
+  "kind": "train",
+  "title": "模型训练",
+  "status": "failed",
+  "stage": "执行失败",
+  "phase": null,
+  "created_at": "2026-11-30T21:12:41+08:00",
+  "started_at": "2026-11-30T21:12:41+08:00",
+  "finished_at": "2026-11-30T21:12:53+08:00",
+  "progress": 1,
+  "checkpoints": [],
+  "epoch": 0,
+  "epochs": 10,
+  "batch": 0,
+  "batches": 0,
+  "pause_requested": false,
+  "history": [],
+  "logs": [
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "���� train-20261130-211241-5b7192 ������������Ŀ¼��D:\\jiqi\\runs\\train-20261130-211241-5b7192"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "�����豸��CPU �� PyTorch 2.15.0+cpu"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "������ӣ�42���ܹ���unet"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "������ǿ����ѵ��������ȫ���رգ�����ԭʼѵ����Ϊ������֤������ԭ��"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "�������ݣ�train 3000��val 1000"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "�Ż��� adam �� lr=0.004701 �� weight_decay=0 �� ������ none �� �ݶȲü� �ر�"
+    },
+    {
+      "time": "2026-11-30T21:12:51+08:00",
+      "level": "info",
+      "message": "��ͣδ����"
+    },
+    {
+      "time": "2026-11-30T21:12:52+08:00",
+      "level": "info",
+      "message": "�� 1/10 �� �� ѵ���׶ο�ʼ��lr=0.004701��"
+    },
+    {
+      "time": "2026-11-30T21:12:52+08:00",
+      "level": "error",
+      "message": "FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\jiqi\\\\data\\\\lyft_udacity\\\\dataB\\\\dataB\\\\CameraRGB\\\\F67-82.png'"
+    }
+  ],
+  "result": null,
+  "error": "FileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\jiqi\\\\data\\\\lyft_udacity\\\\dataB\\\\dataB\\\\CameraRGB\\\\F67-82.png'",
+  "traceback": "Traceback (most recent call last):\n  File \"D:\\jiqi\\runner.py\", line 886, in main\n    train(request, run_dir)\n  File \"D:\\jiqi\\runner.py\", line 464, in train\n    for batch_index, (images, masks) in enumerate(train_loader, start=1):\n                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\torch\\utils\\data\\dataloader.py\", line 725, in __next__\n    data = self._next_data()\n           ^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\torch\\utils\\data\\dataloader.py\", line 785, in _next_data\n    data = self._dataset_fetcher.fetch(index)  # may raise StopIteration\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\torch\\utils\\data\\_utils\\fetch.py\", line 54, in fetch\n    data = [self.dataset[idx] for idx in possibly_batched_index]\n            ~~~~~~~~~~~~^^^^^\n  File \"D:\\jiqi\\dataset.py\", line 55, in __getitem__\n    with Image.open(image_path) as source:\n         ^^^^^^^^^^^^^^^^^^^^^^\n  File \"D:\\jiqi\\.venv\\Lib\\site-packages\\PIL\\Image.py\", line 3654, in open\n    fp = builtins.open(filename, \"rb\")\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: 'D:\\\\jiqi\\\\data\\\\lyft_udacity\\\\dataB\\\\dataB\\\\CameraRGB\\\\F67-82.png'\n",
+  "architecture": "unet",
+  "config": {
+    "architecture": "unet",
+    "batch_size": 2,
+    "learning_rate": 0.004701,
+    "device": "auto",
+    "optimizer": "adam",
+    "momentum": 0.9,
+    "weight_decay": 0.0,
+    "scheduler": "none",
+    "step_size": 5,
+    "gamma": 0.5,
+    "t_max": 0,
+    "eta_min": 0.0,
+    "plateau_factor": 0.5,
+    "plateau_patience": 2,
+    "checkpoint_interval": 1,
+    "grad_clip": 0.0,
+    "early_stopping": {
+      "enabled": false,
+      "patience": 3,
+      "min_delta": 0.0
+    },
+    "seed": 42,
+    "epochs": 10,
+    "target_epochs": 10,
+    "quick": false,
+    "train_limit": null,
+    "val_limit": null,
+    "resume": null,
+    "split": {
+      "sha256": "61ac4267b9a41d278f0c334bb68055174249af37c10466658596b08281c7b8a9",
+      "counts": {
+        "train": 3000,
+        "val": 1000,
+        "test": 1000
+      },
+      "total": 5000,
+      "source": "datasets/split.csv"
+    },
+    "split_csv": "D:\\jiqi\\runs\\train-20261130-211241-5b7192\\split_snapshot.csv",
+    "augmentation": {
+      "horizontal_flip": false,
+      "random_crop": false,
+      "color_jitter": false,
+      "random_erasing": false,
+      "rotation_degrees": 0.0,
+      "flip_prob": 0.5,
+      "crop_scale_min": 0.6,
+      "color_strength": 0.2,
+      "erase_prob": 0.25
+    }
+  }
+}

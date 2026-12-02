@@ -1,0 +1,56 @@
+{
+  "task_id": "train-20261130-210821-396bbd",
+  "kind": "train",
+  "config": {
+    "architecture": "deeplabv3plus",
+    "batch_size": 2,
+    "learning_rate": 0.004701,
+    "device": "auto",
+    "optimizer": "adam",
+    "momentum": 0.9,
+    "weight_decay": 0.0,
+    "scheduler": "none",
+    "step_size": 5,
+    "gamma": 0.5,
+    "t_max": 0,
+    "eta_min": 0.0,
+    "plateau_factor": 0.5,
+    "plateau_patience": 2,
+    "checkpoint_interval": 1,
+    "grad_clip": 0.0,
+    "early_stopping": {
+      "enabled": false,
+      "patience": 3,
+      "min_delta": 0.0
+    },
+    "seed": 42,
+    "epochs": 10,
+    "target_epochs": 10,
+    "quick": false,
+    "train_limit": null,
+    "val_limit": null,
+    "resume": null,
+    "split": {
+      "sha256": "61ac4267b9a41d278f0c334bb68055174249af37c10466658596b08281c7b8a9",
+      "counts": {
+        "train": 3000,
+        "val": 1000,
+        "test": 1000
+      },
+      "total": 5000,
+      "source": "datasets/split.csv"
+    },
+    "split_csv": "D:\\jiqi\\runs\\train-20261130-210821-396bbd\\split_snapshot.csv",
+    "augmentation": {
+      "horizontal_flip": false,
+      "random_crop": false,
+      "color_jitter": false,
+      "random_erasing": false,
+      "rotation_degrees": 0.0,
+      "flip_prob": 0.5,
+      "crop_scale_min": 0.6,
+      "color_strength": 0.2,
+      "erase_prob": 0.25
+    }
+  }
+}

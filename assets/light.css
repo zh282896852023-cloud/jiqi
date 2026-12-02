@@ -1,5 +1,5 @@
 /* Theme controls remain available in every view and on mobile. */
-.theme-toggle { flex: 0 0 auto; min-height: 36px; padding: 7px 12px; color: var(--ink); background: var(--blue-soft); border: 1px solid var(--line); border-radius: 9px; white-space: nowrap; font-size: 12px; }
+.theme-toggle { flex: 0 0 auto; min-height: 36px; padding: 7px 12px; color: var(--ink); background: var(--blue-soft); border: 1px solid var(--line); border-radius: 9px; white-space: nowrap; font-size: 14px; }
 .theme-toggle:hover { border-color: var(--blue); }
 .theme-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 :root[data-theme="light"] {
@@ -56,7 +56,7 @@ html[data-theme="light"] :is(.predict-viewer,.layer-stack,.viewer-tabs) { backgr
 html[data-theme="light"] .viewer-tab.active { color: var(--blue); background: #fff; }
 html[data-theme="light"] :is(.capability-item,.capabilities,.home-footer,.about-section,.about-sections,.about-facts > div,.hero-stats > div,.fact-list > div,.arch-metrics,.arch-foot,.iou-row) { border-color: var(--line); }
 @media (max-width: 1250px) { .site-header-inner { gap: 14px; } .site-nav-item { padding-inline: 9px; } }
-@media (max-width: 1100px) { .theme-toggle { margin-left: auto; } .nav-toggle { margin-left: 0; } }
+@media (max-width: 1180px) { .theme-toggle { margin-left: auto; } .nav-toggle { margin-left: 0; } }
 @media (max-width: 640px) { .site-header-inner { gap: 10px; } .theme-toggle { padding-inline: 9px; } }
 
 /* Semantic text tokens preserve the original dark palette as fallbacks. */

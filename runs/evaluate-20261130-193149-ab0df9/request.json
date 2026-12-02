@@ -1,0 +1,13 @@
+{
+  "task_id": "evaluate-20261130-193149-ab0df9",
+  "kind": "evaluate",
+  "config": {
+    "model_id": "original",
+    "model_name": "原项目 best_unet.pth",
+    "model_path": "D:\\jiqi\\checkpoints\\best_unet.pth",
+    "device": "auto",
+    "mode": "quick",
+    "sample_limit": 4,
+    "batch_size": 2
+  }
+}
